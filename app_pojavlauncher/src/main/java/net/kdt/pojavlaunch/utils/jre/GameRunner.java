@@ -20,6 +20,7 @@ import net.kdt.pojavlaunch.authenticator.accounts.Account;
 import net.kdt.pojavlaunch.game.renderer.def.Renderers;
 import net.kdt.pojavlaunch.game.renderer.impl.GLESRenderSpec;
 import net.kdt.pojavlaunch.instances.Instance;
+import net.kdt.pojavlaunch.lifecycle.LaunchDiagnostics;
 import net.kdt.pojavlaunch.lifecycle.LifecycleAwareAlertDialog;
 import net.kdt.pojavlaunch.multirt.MultiRTUtils;
 import net.kdt.pojavlaunch.multirt.Runtime;
@@ -327,8 +328,8 @@ public class GameRunner {
             boolean isGl4es = renderer instanceof GLESRenderSpec.GL4ESRenderSpec;
             RenderSpec ltw = GameRenderer.getKnownRenderer(Renderers.LTW_RENDERER);
             boolean ltwSupported = ltw != null && ltw.compatibleDevice(activity);
-            // Block Sodium from running with GL4ES on 1.17+
-            if(!isCompatContext(versionInfo) && isGl4es && hasSodium(gamedir)) {
+            // Block Sodium / Flashback from running with GL4ES on 1.17+ (both require OpenGL 3.2+)
+            if(!isCompatContext(versionInfo) && isGl4es && (hasSodium(gamedir) || net.kdt.pojavlaunch.aerix.bridge.AerixFlashbackBridge.hasFlashback(gamedir))) {
                 switchRendererIfSupported(ltwSupported, ltw, gameRenderer, activity, R.string.compat_sodium_not_supported);
             }
 
@@ -454,11 +455,13 @@ public class GameRunner {
                 + " (renderer " + activeRenderer.name() + ")");
         javaArgList.add("-Dorg.lwjgl.opengl.libname=" + activeRenderer.glLibraryPath());
         javaArgList.add("-Dorg.lwjgl.freetype.libname="+ Tools.NATIVE_LIB_DIR+"/libfreetype.so");
+        net.kdt.pojavlaunch.aerix.bridge.AerixFlashbackBridge.appendLaunchArgs(activity, gamedir, javaArgList);
         // Renderer plugins that pick a compatibility core by game version read this property
         // (Emesis does), so state the version instead of letting them guess from the classpath.
         if (versionId != null && !versionId.isEmpty()) {
             javaArgList.add("-Dpojav.mc.version=" + versionId);
-            if (activeRenderer instanceof net.kdt.pojavlaunch.aerix.bridge.AerixRendererPlugin) {
+            if (activeRenderer instanceof net.kdt.pojavlaunch.aerix.bridge.AerixRendererPlugin
+                    || activeRenderer instanceof net.kdt.pojavlaunch.game.renderer.impl.EmesisRenderSpec) {
                 // The same value as an environment variable: a plugin reads /proc/self/cmdline for
                 // the -D form, and that file holds the application's command line, not the JVM
                 // arguments of an in-process VM. Without it the plugin cannot tell which core to
@@ -478,6 +481,7 @@ public class GameRunner {
         // announced whatever the slider had been dragged to.
         final int launchMemoryMb = LaunchMemory.clamp(activity, requestedMemoryMb);
         final int deviceRamMb = net.kdt.pojavlaunch.Tools.getTotalDeviceMemory(activity);
+        JavaRunner.setLowRamDevice(deviceRamMb > 0 && deviceRamMb <= 4096);
         final boolean clamped = launchMemoryMb != requestedMemoryMb;
         Logger.appendToLog("Java heap allocation: " + launchMemoryMb + " MB" +
                 (InstanceMemory.overrideMb(instance.jvmArgs) > 0 ? " (instance override)" : " (launcher default)") +
@@ -492,9 +496,11 @@ public class GameRunner {
         String mainClass = versionInfo.mainClass;
 
         try {
+            LaunchDiagnostics.mark(activity, "Starting Java VM (" + runtime.name + ", " + launchMemoryMb + " MB)");
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs, launchMemoryMb);
         }catch (VMLoadException e) {
+            LaunchDiagnostics.fail(activity, "Stopped: Java VM failed to load", e);
             LifecycleAwareAlertDialog.DialogCreator dialogCreator = (dialog, builder) ->
                 builder.setMessage(e.toString(activity)).setPositiveButton(android.R.string.ok, (d, w)->{});
 

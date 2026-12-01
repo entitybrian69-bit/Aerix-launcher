@@ -18,6 +18,7 @@
 
 package net.kdt.pojavlaunch.aerix.discord
 
+import android.app.Activity
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.ComponentName
@@ -36,6 +37,7 @@ import com.discord.socialsdk.rpc.IDiscordRpcService
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
 import net.kdt.pojavlaunch.aerix.social.SocialBackend
 import net.kdt.pojavlaunch.aerix.social.SocialNotificationReceiver
+import net.kdt.pojavlaunch.instances.Instance
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -57,8 +59,10 @@ import java.util.UUID
  *      tapping the card on Discord opens Minecraft's native full-screen Game Profile sheet while
  *      displaying `"via Aerix Launcher"` and the Aerix badge.
  * 3. **Exit cleanup**:
- *    - Send an explicit clear before disconnecting, without a delayed alarm that wakes the app.
- *      Android may freeze or kill the process before a one-minute timer can fire.
+ *    - Keeps launcher (and backgrounded game) Rich Presence alive for a 5-minute grace period
+ *      when switching apps so Discord still shows `"In the launcher"` after stepping away for a
+ *      few minutes, then sends an explicit clear before disconnecting (without an AlarmManager
+ *      cold-boot wakeup). Explicit game exit or swiping from Recents clears immediately.
  */
 object AerixDiscordPresence {
 
@@ -81,16 +85,33 @@ object AerixDiscordPresence {
 
     private const val CLEAR_FLUSH_DELAY_MS = 400L
     private const val CLEAR_BIND_TIMEOUT_MS = 5_500L
+    internal const val LAUNCHER_EXIT_GRACE_MS = 5 * 60_000L
+    internal const val GAME_EXIT_GRACE_MS = 5 * 60_000L
+    private const val RECONNECT_DELAY_MS = 5_000L
+    private const val MAX_RECONNECT_ATTEMPTS = 2
     private const val PENDING_INTENT_REQUEST_CLEAR = 94120
     private const val STATE_FILE_NAME = "aerix_discord_presence.json"
 
     const val ACTION_DISCORD_GAME_STARTED = "net.kdt.pojavlaunch.aerix.ACTION_DISCORD_GAME_STARTED"
+    const val ACTION_DISCORD_GAME_UPDATE = "net.kdt.pojavlaunch.aerix.ACTION_DISCORD_GAME_UPDATE"
     const val ACTION_DISCORD_SCHEDULE_CLEAR = "net.kdt.pojavlaunch.aerix.ACTION_DISCORD_SCHEDULE_CLEAR"
     const val ACTION_DISCORD_CLEAR_NOW = "net.kdt.pojavlaunch.aerix.ACTION_DISCORD_CLEAR_NOW"
 
     const val EXTRA_INSTANCE_NAME = "extra_instance_name"
     const val EXTRA_MC_VERSION = "extra_mc_version"
     const val EXTRA_MODPACK_ICON_URL = "extra_modpack_icon_url"
+    const val EXTRA_MODPACK_NAME = "extra_modpack_name"
+    const val EXTRA_MODPACK_PAGE_URL = "extra_modpack_page_url"
+    const val EXTRA_LOADER_NAME = "extra_loader_name"
+    const val EXTRA_MOD_COUNT = "extra_mod_count"
+    const val EXTRA_SERVER_ADDRESS = "extra_server_address"
+    const val EXTRA_SERVER_NAME = "extra_server_name"
+    const val EXTRA_SERVER_ICON_URL = "extra_server_icon_url"
+    const val EXTRA_WORLD_NAME = "extra_world_name"
+    const val EXTRA_DIMENSION = "extra_dimension"
+    const val EXTRA_ACTIVITY_STAGE = "extra_activity_stage"
+    const val EXTRA_ACTIVITY_LINE = "extra_activity_line"
+    const val EXTRA_IS_RECORDING = "extra_is_recording"
     const val EXTRA_STARTED_AT = "extra_started_at"
     const val EXTRA_DELAY_MS = "extra_delay_ms"
 
@@ -128,6 +149,10 @@ object AerixDiscordPresence {
     private var clearOnlyRequiresExit = false
     private val pendingClearCallbacks = mutableListOf<() -> Unit>()
     private val clearGeneration = java.util.concurrent.atomic.AtomicLong()
+    private val graceGeneration = java.util.concurrent.atomic.AtomicLong()
+    private var graceClearRunnable: Runnable? = null
+    private var reconnectRunnable: Runnable? = null
+    private var reconnectAttempts = 0
 
     /** Set right before LauncherActivity kills itself to hand off to GameActivity. */
     @Volatile
@@ -137,14 +162,31 @@ object AerixDiscordPresence {
     private var gameInstanceCache: String? = null
     private var gameVersionCache: String? = null
     private var gameModpackIconCache: String? = null
+    private var gameMetaCache: GameInstanceMeta? = null
     private var gameStartedAtCache: Long = 0L
 
     /** Current state published to Discord. */
     private var inGameMode: Boolean = false
     private var activeModpackIconUrl: String? = null
+    private var activeModpackName: String? = null
+    private var activeModpackPageUrl: String? = null
+    private var activeLoaderName: String? = null
+    private var activeModCount: Int = 0
+    private var activeServerAddress: String? = null
+    private var activeServerName: String? = null
+    private var activeServerIconUrl: String? = null
+    private var activeWorldName: String? = null
+    private var activeDimension: String? = null
+    private var activeActivityLine: String? = null
+    private var activeIsRecording: Boolean = false
+    private var activeInstanceName: String? = null
+    private var activeMcVersion: String? = null
+    @Volatile
+    private var activeMusicLine: String? = null
     private var details: String = InLauncher.DETAILS
     private var state: String = InLauncher.HOME
     private var startedAt: Long = 0L
+    private var lastSentSignature: String? = null
 
     private data class PresenceDiskState(
         val owner: String, // "launcher" | "game" | "none"
@@ -189,6 +231,7 @@ object AerixDiscordPresence {
         }
 
         override fun onServiceDisconnected(name: ComponentName?) {
+            service = null
             connection = null
             connectedAppId = 0L
             ready = false
@@ -253,12 +296,15 @@ object AerixDiscordPresence {
                             finishPendingClearCallbacks()
                         }, CLEAR_FLUSH_DELAY_MS)
                     } else {
+                        reconnectAttempts = 0
+                        cancelPendingReconnect()
                         appContext?.let { app ->
                             val d = readDiskState(app)
                             if (d != null && d.owner != "none" && d.activeAppId != connectedAppId) {
                                 writeDiskState(app, d.copy(activeAppId = connectedAppId))
                             }
                         }
+                        lastSentSignature = null
                         sendActivity()
                     }
                 }
@@ -266,6 +312,7 @@ object AerixDiscordPresence {
                 Log.w(TAG, "Discord RPC error frame: $frame")
                 if (!clearOnlyMode && supportsExtendedFields) {
                     supportsExtendedFields = false
+                    lastSentSignature = null
                     main.post { sendActivity() }
                 }
             }
@@ -307,6 +354,21 @@ object AerixDiscordPresence {
                     } else {
                         attach(appContext)
                     }
+                    return@post
+                }
+
+                // If Discord transiently closed the non-fallback session while we still own
+                // presence (including during the post-exit grace window), retry up to a small cap.
+                val ctx = appContext
+                if (ctx != null &&
+                    AerixPreferences.discordPresenceEnabled &&
+                    code != 1000 &&
+                    code != CLOSE_INVALID_CLIENT_ID &&
+                    readDiskState(ctx)?.owner != "none" &&
+                    reconnectAttempts < MAX_RECONNECT_ATTEMPTS
+                ) {
+                    reconnectAttempts++
+                    scheduleReconnect(ctx)
                 }
             }
         }
@@ -372,7 +434,9 @@ object AerixDiscordPresence {
         val ctx = appContext ?: return
         if (readDiskState(ctx)?.owner == "none") return
 
-        if (!bound || service == null) {
+        val aliveService = service?.takeIf { it.asBinder()?.isBinderAlive == true }
+        if (!bound || aliveService == null) {
+            service = null
             attach(ctx)
             return
         }
@@ -438,14 +502,23 @@ object AerixDiscordPresence {
         val app = context?.applicationContext ?: return
         appContext = app
         handoffToGameInProgress = false
+        reconnectAttempts = 0
         AerixPreferences.init(app)
         invalidatePendingClear()
         cancelClearAlarm(app)
 
         val previousDisk = readDiskState(app)
         inGameMode = false
-        activeModpackIconUrl = null
-        if (details.startsWith("Playing Minecraft")) {
+        clearInGameFields()
+        if (details.startsWith("Playing Minecraft") ||
+            details.startsWith("Playing on ") ||
+            details.startsWith("Joining ") ||
+            details.startsWith("Singleplayer") ||
+            details.startsWith("Hosting World Share") ||
+            details.startsWith("In Main Menu") ||
+            details.startsWith("Launching ") ||
+            details.startsWith("Loading world")
+        ) {
             details = InLauncher.DETAILS
             state = InLauncher.HOME
             startedAt = System.currentTimeMillis()
@@ -483,15 +556,34 @@ object AerixDiscordPresence {
     fun onLauncherStopped(context: Context?) {
         val app = context?.applicationContext ?: appContext ?: return
         appContext = app
+        AerixPreferences.init(app)
         if (handoffToGameInProgress) return
         val disk = readDiskState(app)
         // If `:game` already took ownership, do not schedule an exit from `:launcher`.
         if (disk?.owner == "game") return
-        val nowElapsed = SystemClock.elapsedRealtime()
+        val nowElapsed = SystemClock.elapsedRealtime().coerceAtLeast(1L)
+        if (!AerixPreferences.discordPresenceEnabled) {
+            writeDiskState(
+                app,
+                PresenceDiskState(
+                    owner = "none",
+                    exitedAtElapsedMs = nowElapsed,
+                    details = details,
+                    state = state,
+                    startedAt = startedAt,
+                    activeAppId = if (connectedAppId > 0L) connectedAppId else (disk?.activeAppId ?: 0L),
+                    modpackIconUrl = activeModpackIconUrl
+                )
+            )
+            clearAndDetach(app, onlyIfExited = true)
+            return
+        }
+        // Keep the launcher Rich Presence active for a few minutes after the user leaves
+        // the launcher UI, then clear cleanly without scheduling an AlarmManager wakeup.
         writeDiskState(
             app,
             PresenceDiskState(
-                owner = "none",
+                owner = "launcher",
                 exitedAtElapsedMs = nowElapsed,
                 details = details,
                 state = state,
@@ -500,8 +592,13 @@ object AerixDiscordPresence {
                 modpackIconUrl = activeModpackIconUrl
             )
         )
-        // Clear while the process is still alive instead of relying on a delayed background wake.
-        clearAndDetach(app, onlyIfExited = true)
+        main.post {
+            val aliveService = service?.takeIf { it.asBinder()?.isBinderAlive == true }
+            if (!bound || aliveService == null) {
+                attach(app)
+            }
+        }
+        scheduleGraceClear(app, expectedOwner = "launcher", delayMs = LAUNCHER_EXIT_GRACE_MS)
     }
 
     /**
@@ -512,6 +609,8 @@ object AerixDiscordPresence {
     @JvmStatic
     fun prepareHandoffToGame(context: Context?) {
         handoffToGameInProgress = true
+        cancelGraceClear()
+        cancelPendingReconnect()
         val app = context?.applicationContext ?: appContext
         if (app != null) {
             AerixPreferences.init(app)
@@ -524,6 +623,28 @@ object AerixDiscordPresence {
             }
         }
         detach()
+    }
+
+    /** Called from GameActivity (`initLayout` and `onStart`) in `:game` with full [Instance] context. */
+    @JvmStatic
+    @JvmOverloads
+    fun onGameStarted(
+        context: Context?,
+        instance: Instance?,
+        minecraftVersion: String?,
+        launchServer: String? = null
+    ) {
+        val app = context?.applicationContext ?: return
+        appContext = app
+        val meta = GameDiscordPresenceMonitor.start(app, instance, minecraftVersion, launchServer)
+        gameMetaCache = meta
+        if (!meta.instanceName.isNullOrBlank()) gameInstanceCache = meta.instanceName
+        if (!meta.mcVersion.isNullOrBlank()) gameVersionCache = meta.mcVersion
+        if (!meta.modpackIconUrl.isNullOrBlank()) gameModpackIconCache = meta.modpackIconUrl
+        if (gameStartedAtCache == 0L) gameStartedAtCache = System.currentTimeMillis()
+
+        val initialActivity = GameDiscordPresenceMonitor.currentStateSnapshot()
+        emitGameBroadcast(app, ACTION_DISCORD_GAME_STARTED, meta, initialActivity, writeDiskOwner = true)
     }
 
     /** Called from GameActivity (`initLayout` and `onStart`) in `:game`. */
@@ -542,35 +663,74 @@ object AerixDiscordPresence {
         if (!modpackIconUrl.isNullOrBlank()) gameModpackIconCache = modpackIconUrl
         if (gameStartedAtCache == 0L) gameStartedAtCache = System.currentTimeMillis()
 
-        val effInstance = gameInstanceCache
-        val effVer = gameVersionCache
-        val effIcon = gameModpackIconCache
-        val gameDetails = "Playing Minecraft${if (effVer.isNullOrBlank()) "" else " $effVer"}"
-        val gameState = effInstance?.takeIf { it.isNotBlank() } ?: "In game"
-        val prevActiveId = readDiskState(app)?.activeAppId ?: 0L
-
-        writeDiskState(
-            app,
-            PresenceDiskState(
-                owner = "game",
-                exitedAtElapsedMs = 0L,
-                details = gameDetails,
-                state = gameState,
-                startedAt = gameStartedAtCache,
-                activeAppId = prevActiveId,
-                modpackIconUrl = effIcon
-            )
+        val meta = gameMetaCache ?: GameInstanceMeta(
+            instanceName = gameInstanceCache,
+            mcVersion = SocialBackend.extractMcVersion(gameVersionCache) ?: gameVersionCache,
+            loaderName = SocialBackend.detectLoader(gameVersionCache),
+            modCount = 0,
+            modpackName = null,
+            modpackIconUrl = gameModpackIconCache,
+            modpackPageUrl = null
         )
-        cancelClearAlarm(app)
+        val initialActivity = GameDiscordPresenceMonitor.currentStateSnapshot()
+        emitGameBroadcast(app, ACTION_DISCORD_GAME_STARTED, meta, initialActivity, writeDiskOwner = true)
+    }
+
+    internal fun sendInGameActivityUpdate(
+        context: Context,
+        meta: GameInstanceMeta,
+        activityState: LiveGameActivityState
+    ) {
+        val app = context.applicationContext
+        if (readDiskState(app)?.owner != "game") return
+        emitGameBroadcast(app, ACTION_DISCORD_GAME_UPDATE, meta, activityState, writeDiskOwner = false)
+    }
+
+    private fun emitGameBroadcast(
+        app: Context,
+        actionName: String,
+        meta: GameInstanceMeta,
+        activityState: LiveGameActivityState,
+        writeDiskOwner: Boolean
+    ) {
+        val formatted = formatInGamePresence(meta, activityState)
+        if (writeDiskOwner) {
+            val prevActiveId = readDiskState(app)?.activeAppId ?: 0L
+            writeDiskState(
+                app,
+                PresenceDiskState(
+                    owner = "game",
+                    exitedAtElapsedMs = 0L,
+                    details = formatted.details,
+                    state = formatted.state,
+                    startedAt = gameStartedAtCache,
+                    activeAppId = prevActiveId,
+                    modpackIconUrl = meta.modpackIconUrl
+                )
+            )
+            cancelClearAlarm(app)
+        }
 
         // Delegate RPC connection ownership to `:launcher` so `:game` Process.killProcess()
         // never orphans a dead Binder inside Discord.
         runCatching {
             val intent = Intent(app, SocialNotificationReceiver::class.java).apply {
-                action = ACTION_DISCORD_GAME_STARTED
-                putExtra(EXTRA_INSTANCE_NAME, effInstance)
-                putExtra(EXTRA_MC_VERSION, effVer)
-                putExtra(EXTRA_MODPACK_ICON_URL, effIcon)
+                action = actionName
+                putExtra(EXTRA_INSTANCE_NAME, meta.instanceName)
+                putExtra(EXTRA_MC_VERSION, meta.mcVersion)
+                putExtra(EXTRA_MODPACK_ICON_URL, meta.modpackIconUrl)
+                putExtra(EXTRA_MODPACK_NAME, meta.modpackName)
+                putExtra(EXTRA_MODPACK_PAGE_URL, meta.modpackPageUrl)
+                putExtra(EXTRA_LOADER_NAME, meta.loaderName)
+                putExtra(EXTRA_MOD_COUNT, meta.modCount)
+                putExtra(EXTRA_SERVER_ADDRESS, activityState.serverAddress)
+                putExtra(EXTRA_SERVER_NAME, activityState.displayServerName())
+                putExtra(EXTRA_SERVER_ICON_URL, activityState.serverIconUrl)
+                putExtra(EXTRA_WORLD_NAME, activityState.worldName)
+                putExtra(EXTRA_DIMENSION, activityState.dimension)
+                putExtra(EXTRA_ACTIVITY_STAGE, activityState.stage.name)
+                putExtra(EXTRA_ACTIVITY_LINE, activityState.activityLine())
+                putExtra(EXTRA_IS_RECORDING, activityState.isRecording)
                 putExtra(EXTRA_STARTED_AT, gameStartedAtCache)
             }
             app.sendBroadcast(intent)
@@ -580,27 +740,66 @@ object AerixDiscordPresence {
     /** Called from GameActivity.onStart() when resuming an already-running game session. */
     @JvmStatic
     fun onGameResumed(context: Context?) {
+        val app = context?.applicationContext ?: return
+        val cachedMeta = gameMetaCache
+        if (cachedMeta != null) {
+            if (gameStartedAtCache == 0L) gameStartedAtCache = System.currentTimeMillis()
+            GameDiscordPresenceMonitor.resume()
+            emitGameBroadcast(
+                app,
+                ACTION_DISCORD_GAME_STARTED,
+                cachedMeta,
+                GameDiscordPresenceMonitor.currentStateSnapshot(),
+                writeDiskOwner = true
+            )
+            return
+        }
         if (gameInstanceCache != null || gameVersionCache != null || gameStartedAtCache != 0L) {
             onGameStarted(context, gameInstanceCache, gameVersionCache, gameModpackIconCache)
         }
     }
 
-    /** Called from GameActivity.onStop() / onDestroy() in `:game`. */
+    /** Called from GameActivity.onStop() in `:game`. */
     @JvmStatic
     fun onGameStopped(context: Context?) {
+        val isFinishingOrDestroyed = (context as? Activity)?.let { it.isFinishing || it.isDestroyed } == true
+        onGameStoppedInternal(context, immediate = isFinishingOrDestroyed)
+    }
+
+    private fun onGameStoppedInternal(context: Context?, immediate: Boolean) {
         val app = context?.applicationContext ?: appContext ?: resolveAnyContext() ?: return
         appContext = app
+        GameDiscordPresenceMonitor.pause()
         val disk = readDiskState(app)
         if (disk?.owner == "launcher") return
 
         if (disk?.owner != "game") return
-        writeDiskState(app, disk.copy(owner = "none", exitedAtElapsedMs = SystemClock.elapsedRealtime()))
-        // One-shot game lifecycle message; unlike the former alarm this does not schedule a wakeup.
-        runCatching {
-            app.sendBroadcast(Intent(app, SocialNotificationReceiver::class.java).apply {
-                action = ACTION_DISCORD_SCHEDULE_CLEAR
-            })
+        val nowElapsed = SystemClock.elapsedRealtime().coerceAtLeast(1L)
+        if (immediate) {
+            writeDiskState(app, disk.copy(owner = "none", exitedAtElapsedMs = nowElapsed))
+            runCatching {
+                app.sendBroadcast(Intent(app, SocialNotificationReceiver::class.java).apply {
+                    action = ACTION_DISCORD_SCHEDULE_CLEAR
+                    putExtra(EXTRA_DELAY_MS, 0L)
+                })
+            }
+        } else {
+            // Game went to background without finishing; keep presence alive during grace period.
+            writeDiskState(app, disk.copy(owner = "game", exitedAtElapsedMs = nowElapsed))
+            runCatching {
+                app.sendBroadcast(Intent(app, SocialNotificationReceiver::class.java).apply {
+                    action = ACTION_DISCORD_SCHEDULE_CLEAR
+                    putExtra(EXTRA_DELAY_MS, GAME_EXIT_GRACE_MS)
+                })
+            }
         }
+    }
+
+    /** Called from GameActivity.onDestroy() in `:game`. */
+    @JvmStatic
+    fun onGameDestroyed(context: Context?) {
+        GameDiscordPresenceMonitor.stop()
+        onGameStoppedInternal(context, immediate = true)
     }
 
     /**
@@ -610,7 +809,7 @@ object AerixDiscordPresence {
     @JvmStatic
     fun onProcessExiting(context: Context? = null) {
         val app = context?.applicationContext ?: appContext ?: resolveAnyContext() ?: return
-        onGameStopped(app)
+        onGameStoppedInternal(app, immediate = true)
     }
 
     /**
@@ -621,6 +820,8 @@ object AerixDiscordPresence {
     fun onAppSwipedFromRecents(context: Context?, onComplete: (() -> Unit)? = null) {
         val app = context?.applicationContext ?: appContext ?: resolveAnyContext() ?: return
         appContext = app
+        cancelGraceClear()
+        cancelPendingReconnect()
         cancelClearAlarm(app)
         // Preserve the ID that actually published the card for a cold Discord bind.
         val disk = readDiskState(app)
@@ -628,7 +829,7 @@ object AerixDiscordPresence {
         clearAndDetach(app, onComplete)
     }
 
-    /** Invoked in `:launcher` when SocialNotificationReceiver receives ACTION_DISCORD_GAME_STARTED. */
+    /** Invoked in `:launcher` when SocialNotificationReceiver receives ACTION_DISCORD_GAME_STARTED or UPDATE. */
     @JvmStatic
     @JvmOverloads
     fun handleGameStartedBroadcast(
@@ -638,22 +839,87 @@ object AerixDiscordPresence {
         gameStartedAt: Long,
         modpackIconUrl: String? = null
     ) {
+        val intent = Intent().apply {
+            putExtra(EXTRA_INSTANCE_NAME, instanceName)
+            putExtra(EXTRA_MC_VERSION, minecraftVersion)
+            putExtra(EXTRA_MODPACK_ICON_URL, modpackIconUrl)
+            putExtra(EXTRA_STARTED_AT, gameStartedAt)
+        }
+        handleGameBroadcast(context, intent, isUpdate = false)
+    }
+
+    @JvmStatic
+    fun handleGameBroadcast(context: Context, intent: Intent, isUpdate: Boolean) {
         val app = context.applicationContext
         appContext = app
         AerixPreferences.init(app)
         val prevDisk = readDiskState(app) ?: return
-        // A queued start broadcast must not revive a game that has already exited.
-        if (prevDisk.owner != "game" || prevDisk.startedAt != gameStartedAt) return
+        val gameStartedAt = intent.getLongExtra(EXTRA_STARTED_AT, 0L)
+        // A queued start/update broadcast must not revive a game that has already exited.
+        if (prevDisk.owner != "game" || (gameStartedAt > 0L && prevDisk.startedAt != gameStartedAt)) return
         invalidatePendingClear()
         cancelClearAlarm(app)
         inGameMode = true
-        activeModpackIconUrl = modpackIconUrl?.takeIf { it.isNotBlank() } ?: prevDisk?.modpackIconUrl
-        details = "Playing Minecraft${if (minecraftVersion.isNullOrBlank()) "" else " $minecraftVersion"}"
-        state = instanceName?.takeIf { it.isNotBlank() } ?: "In game"
+
+        val instanceName = intent.getStringExtra(EXTRA_INSTANCE_NAME)
+        val mcVersion = intent.getStringExtra(EXTRA_MC_VERSION)
+        val modpackIconUrl = intent.getStringExtra(EXTRA_MODPACK_ICON_URL)
+        val modpackName = intent.getStringExtra(EXTRA_MODPACK_NAME)
+        val modpackPageUrl = intent.getStringExtra(EXTRA_MODPACK_PAGE_URL)
+        val loaderName = intent.getStringExtra(EXTRA_LOADER_NAME)
+        val modCount = intent.getIntExtra(EXTRA_MOD_COUNT, 0)
+        val serverAddress = intent.getStringExtra(EXTRA_SERVER_ADDRESS)
+        val serverName = intent.getStringExtra(EXTRA_SERVER_NAME)
+        val serverIconUrl = intent.getStringExtra(EXTRA_SERVER_ICON_URL)
+        val worldName = intent.getStringExtra(EXTRA_WORLD_NAME)
+        val dimension = intent.getStringExtra(EXTRA_DIMENSION)
+        val stageName = intent.getStringExtra(EXTRA_ACTIVITY_STAGE)
+        val activityLine = intent.getStringExtra(EXTRA_ACTIVITY_LINE)
+        val isRecording = intent.getBooleanExtra(EXTRA_IS_RECORDING, false)
+
+        activeInstanceName = instanceName?.takeIf { it.isNotBlank() }
+        activeMcVersion = mcVersion?.takeIf { it.isNotBlank() }
+        activeModpackIconUrl = modpackIconUrl?.takeIf { it.isNotBlank() } ?: prevDisk.modpackIconUrl
+        activeModpackName = modpackName?.takeIf { it.isNotBlank() }
+        activeModpackPageUrl = modpackPageUrl?.takeIf { it.isNotBlank() }
+        activeLoaderName = loaderName?.takeIf { it.isNotBlank() }
+        activeModCount = modCount
+        activeServerAddress = serverAddress?.takeIf { it.isNotBlank() }
+        activeServerName = serverName?.takeIf { it.isNotBlank() }
+        activeServerIconUrl = serverIconUrl?.takeIf { it.isNotBlank() }
+        activeWorldName = worldName?.takeIf { it.isNotBlank() }
+        activeDimension = dimension?.takeIf { it.isNotBlank() }
+        activeActivityLine = activityLine?.takeIf { it.isNotBlank() }
+        activeIsRecording = isRecording
+
+        val meta = GameInstanceMeta(
+            instanceName = activeInstanceName,
+            mcVersion = activeMcVersion,
+            loaderName = activeLoaderName,
+            modCount = activeModCount,
+            modpackName = activeModpackName,
+            modpackIconUrl = activeModpackIconUrl,
+            modpackPageUrl = activeModpackPageUrl
+        )
+        val stage = runCatching {
+            stageName?.let { GameActivityStage.valueOf(it) }
+        }.getOrNull() ?: GameActivityStage.LAUNCHING
+        val activitySnapshot = LiveGameActivityState(
+            stage = stage,
+            serverAddress = activeServerAddress,
+            serverName = activeServerName,
+            serverIconUrl = activeServerIconUrl,
+            worldName = activeWorldName,
+            dimension = activeDimension,
+            isRecording = activeIsRecording
+        )
+        val formatted = formatInGamePresence(meta, activitySnapshot)
+        details = formatted.details
+        state = formatted.state
         startedAt = if (gameStartedAt > 0L) gameStartedAt else System.currentTimeMillis()
 
         val desired = resolveDesiredAppId() ?: 0L
-        val prevActive = prevDisk?.activeAppId ?: 0L
+        val prevActive = prevDisk.activeAppId
         if (prevActive > 0L && desired > 0L && prevActive != desired && connectedAppId != prevActive) {
             staleAppIdToClearFirst = prevActive
         }
@@ -675,11 +941,27 @@ object AerixDiscordPresence {
         main.post { switchConnectionIfNeededOrSend() }
     }
 
-    /** The game has exited; ignore stale broadcasts if a new session has taken over. */
+    /** The game has exited or entered background; clear immediately or after [delayMs] grace period. */
     fun handleScheduleClearBroadcast(context: Context, onComplete: () -> Unit) {
+        handleScheduleClearBroadcast(context, delayMs = 0L, onComplete = onComplete)
+    }
+
+    fun handleScheduleClearBroadcast(context: Context, delayMs: Long, onComplete: () -> Unit = {}) {
         val app = context.applicationContext
         appContext = app
-        if (readDiskState(app)?.owner != "none") {
+        AerixPreferences.init(app)
+        val disk = readDiskState(app)
+        if (delayMs > 0L) {
+            if (disk?.owner == "game" && disk.exitedAtElapsedMs > 0L && AerixPreferences.discordPresenceEnabled) {
+                scheduleGraceClear(app, expectedOwner = "game", delayMs = delayMs)
+            } else if (disk?.owner == "none") {
+                clearAndDetach(app, onlyIfExited = true)
+            }
+            onComplete()
+            return
+        }
+        cancelGraceClear()
+        if (disk?.owner != "none") {
             onComplete()
             return
         }
@@ -696,8 +978,66 @@ object AerixDiscordPresence {
         clearAndDetach(app, onComplete, onlyIfExited = true)
     }
 
+    private fun cancelGraceClear() {
+        graceGeneration.incrementAndGet()
+        graceClearRunnable?.let { main.removeCallbacks(it) }
+        graceClearRunnable = null
+    }
+
+    private fun cancelPendingReconnect() {
+        reconnectRunnable?.let { main.removeCallbacks(it) }
+        reconnectRunnable = null
+    }
+
+    private fun scheduleReconnect(app: Context) {
+        cancelPendingReconnect()
+        val runnable = Runnable {
+            reconnectRunnable = null
+            if (!AerixPreferences.discordPresenceEnabled) return@Runnable
+            if (clearOnlyMode) return@Runnable
+            if (readDiskState(app)?.owner == "none") return@Runnable
+            attach(app)
+        }
+        reconnectRunnable = runnable
+        main.postDelayed(runnable, RECONNECT_DELAY_MS)
+    }
+
+    private fun scheduleGraceClear(app: Context, expectedOwner: String, delayMs: Long) {
+        cancelGraceClear()
+        if (delayMs <= 0L) {
+            val disk = readDiskState(app)
+            if (disk == null || disk.owner == expectedOwner || disk.owner == "none") {
+                if (disk != null && disk.owner != "none") {
+                    writeDiskState(app, disk.copy(owner = "none", exitedAtElapsedMs = SystemClock.elapsedRealtime()))
+                }
+                clearAndDetach(app, onlyIfExited = true)
+            }
+            return
+        }
+        val token = graceGeneration.get()
+        val runnable = Runnable {
+            if (token != graceGeneration.get()) return@Runnable
+            graceClearRunnable = null
+            val disk = readDiskState(app) ?: return@Runnable
+            if (disk.owner != expectedOwner) return@Runnable
+            if (disk.exitedAtElapsedMs <= 0L) return@Runnable
+            val elapsedAway = SystemClock.elapsedRealtime() - disk.exitedAtElapsedMs
+            val remaining = delayMs - elapsedAway
+            if (remaining > 250L) {
+                scheduleGraceClear(app, expectedOwner, remaining)
+                return@Runnable
+            }
+            writeDiskState(app, disk.copy(owner = "none"))
+            clearAndDetach(app, onlyIfExited = true)
+        }
+        graceClearRunnable = runnable
+        main.postDelayed(runnable, delayMs)
+    }
+
     private fun invalidatePendingClear() {
         clearGeneration.incrementAndGet()
+        cancelGraceClear()
+        cancelPendingReconnect()
         clearOnlyMode = false
         pendingClearAppId = 0L
         main.removeCallbacks(clearBindTimeoutRunnable)
@@ -715,11 +1055,13 @@ object AerixDiscordPresence {
         clearOnlyMode = false
         pendingClearAppId = 0L
 
-        if (bound && service != null) {
+        val aliveService = service?.takeIf { it.asBinder()?.isBinderAlive == true }
+        if (bound && aliveService != null) {
             main.post { switchConnectionIfNeededOrSend() }
             return
         }
-        if (bound && service == null) {
+        if (bound && aliveService == null) {
+            service = null
             unbind()
         }
 
@@ -735,7 +1077,9 @@ object AerixDiscordPresence {
 
     /** Drop the connection immediately (internal helper; use [clearAndDetach] to clear profile first). */
     fun detach() {
+        cancelPendingReconnect()
         ready = false
+        lastSentSignature = null
         runCatching { connection?.disconnect() }
         connection = null
         connectedAppId = 0L
@@ -749,6 +1093,8 @@ object AerixDiscordPresence {
      * card cleanly instead of keeping an orphaned session alive for ~20 minutes.
      */
     fun clearAndDetach(context: Context? = appContext, onComplete: (() -> Unit)? = null, onlyIfExited: Boolean = false) {
+        cancelGraceClear()
+        cancelPendingReconnect()
         val app = context?.applicationContext ?: appContext
         if (app != null) {
             appContext = app
@@ -827,6 +1173,7 @@ object AerixDiscordPresence {
         AerixPreferences.init(app)
         rejectedAppIds.clear()
         supportsExtendedFields = true
+        lastSentSignature = null
         if (!AerixPreferences.discordPresenceEnabled) {
             clearAndDetach(app)
             return
@@ -865,11 +1212,11 @@ object AerixDiscordPresence {
     /** Launcher pages: the section in the second line, or the activity when one is known. */
     fun inLauncher(section: String?) {
         // Ignore late Compose updates after leaving, which would otherwise republish the card.
-        val diskOwner = appContext?.let { readDiskState(it)?.owner }
-        if (diskOwner != null && diskOwner != "launcher") return
+        val disk = appContext?.let { readDiskState(it) }
+        if (disk != null && (disk.owner != "launcher" || disk.exitedAtElapsedMs > 0L)) return
         clearOnlyMode = false
         inGameMode = false
-        activeModpackIconUrl = null
+        clearInGameFields()
         lastLauncherSection = section
         details = InLauncher.DETAILS
         state = launcherActivityDetail ?: InLauncher.stateFor(section)
@@ -894,6 +1241,26 @@ object AerixDiscordPresence {
         main.post { switchConnectionIfNeededOrSend() }
     }
 
+    /** Updates the playing music track shown on Discord Rich Presence (launcher and in-game). */
+    fun updateMusicState(context: Context?, title: String?, artist: String?, isPlaying: Boolean) {
+        if (appContext == null && context != null) {
+            appContext = context.applicationContext
+        }
+        val next = if (isPlaying && !title.isNullOrBlank()) {
+            if (!artist.isNullOrBlank()) "♪ $title — $artist" else "♪ $title"
+        } else {
+            null
+        }?.take(80)
+        if (activeMusicLine == next) return
+        activeMusicLine = next
+        lastSentSignature = null
+        main.post {
+            if (appContext != null) {
+                switchConnectionIfNeededOrSend()
+            }
+        }
+    }
+
     /** A game is starting or running: the instance takes over the card. */
     fun playing(instance: String?, minecraftVersion: String?, modpackIconUrl: String? = null) {
         clearOnlyMode = false
@@ -906,6 +1273,99 @@ object AerixDiscordPresence {
         state = instance?.takeIf { it.isNotBlank() } ?: "In game"
         startedAt = System.currentTimeMillis()
         main.post { switchConnectionIfNeededOrSend() }
+    }
+
+    private fun clearInGameFields() {
+        activeModpackIconUrl = null
+        activeModpackName = null
+        activeModpackPageUrl = null
+        activeLoaderName = null
+        activeModCount = 0
+        activeServerAddress = null
+        activeServerName = null
+        activeServerIconUrl = null
+        activeWorldName = null
+        activeDimension = null
+        activeActivityLine = null
+        activeIsRecording = false
+        activeInstanceName = null
+        activeMcVersion = null
+        lastSentSignature = null
+    }
+
+    internal data class InGameFormatted(val details: String, val state: String)
+
+    internal fun formatInGamePresence(
+        meta: GameInstanceMeta,
+        activity: LiveGameActivityState
+    ): InGameFormatted {
+        val loaderVersion = listOfNotNull(
+            meta.loaderName?.takeIf { it.isNotBlank() },
+            meta.mcVersion?.takeIf { it.isNotBlank() }
+        ).joinToString(" ").ifBlank { "Minecraft" }
+        val modsSuffix = if (meta.modCount > 0) {
+            "${meta.modCount} ${if (meta.modCount == 1) "mod" else "mods"}"
+        } else {
+            null
+        }
+        val stackLabel = meta.modpackName?.takeIf { it.isNotBlank() } ?: loaderVersion
+
+        val serverLabel = activity.displayServerName()?.takeIf { it.isNotBlank() }
+            ?: activity.serverAddress?.takeIf { it.isNotBlank() }
+
+        val detailsLine = when (activity.stage) {
+            GameActivityStage.IN_SERVER, GameActivityStage.CONNECTING_SERVER -> {
+                val target = serverLabel ?: "Multiplayer"
+                val verb = if (activity.stage == GameActivityStage.CONNECTING_SERVER) {
+                    "Joining $target"
+                } else {
+                    "Playing on $target"
+                }
+                val suffix = meta.modpackName?.takeIf { !it.equals(target, ignoreCase = true) } ?: loaderVersion
+                "$verb · $suffix"
+            }
+            GameActivityStage.WORLD_SHARE -> "Hosting World Share · $stackLabel"
+            GameActivityStage.IN_WORLD -> {
+                val world = activity.worldName?.takeIf { it.isNotBlank() }
+                    ?.let { "Singleplayer: $it" } ?: "Playing Singleplayer"
+                "$world · $stackLabel"
+            }
+            GameActivityStage.LAUNCHING,
+            GameActivityStage.MAIN_MENU,
+            GameActivityStage.LOADING_WORLD -> "${activity.activityLine()} · $stackLabel"
+        }.take(120)
+
+        val stateParts = ArrayList<String>(4)
+        if ((activity.stage == GameActivityStage.IN_SERVER || activity.stage == GameActivityStage.CONNECTING_SERVER) &&
+            !activity.serverAddress.isNullOrBlank() &&
+            !activity.serverAddress.equals(serverLabel, ignoreCase = true) &&
+            !GameDiscordPresenceMonitor.isLocalOrLanAddress(activity.serverAddress)
+        ) {
+            stateParts += activity.serverAddress
+        }
+        if (!meta.modpackName.isNullOrBlank()) {
+            stateParts += loaderVersion
+        }
+        if (modsSuffix != null) {
+            stateParts += modsSuffix
+        }
+        if (!activity.dimension.isNullOrBlank() &&
+            (activity.stage == GameActivityStage.IN_WORLD || activity.stage == GameActivityStage.IN_SERVER)
+        ) {
+            stateParts += activity.dimension
+        }
+        if (activity.isRecording) {
+            stateParts += "● Recording"
+        }
+        if (stateParts.isEmpty()) {
+            val fallback = when {
+                !meta.instanceName.isNullOrBlank() -> "Instance: ${meta.instanceName}"
+                else -> "In game"
+            }
+            stateParts += fallback
+        }
+        val stateLine = stateParts.joinToString(" · ").take(120)
+        return InGameFormatted(details = detailsLine, state = stateLine)
     }
 
     /** Remove the card, e.g. when the setting is switched off. */
@@ -952,13 +1412,20 @@ object AerixDiscordPresence {
         } else {
             details
         }
+        val effectiveState = activeMusicLine?.let { music ->
+            when {
+                state.contains("♪") -> state
+                state.isBlank() -> music
+                else -> "$music · $state".take(120)
+            }
+        } ?: state
 
         val activity = JSONObject()
             .put("name", cardName)
             .put("type", 0) // PLAYING
             .put("status_display_type", statusDisplayType)
             .put("details", effectiveDetails)
-            .put("state", state)
+            .put("state", effectiveState)
             .put("timestamps", JSONObject().put("start", startedAt.coerceAtLeast(1L)))
 
         // Live Aerix Social Party size `(current of max)` when in an active party!
@@ -981,25 +1448,61 @@ object AerixDiscordPresence {
 
         val assets = JSONObject()
         val validPackIcon = activeModpackIconUrl?.takeIf { clickable && inGameMode && isValidHttpAssetUrl(it) }
-        if (validPackIcon != null) {
-            assets.put("large_image", validPackIcon)
-            assets.put("large_text", "$state · Aerix Launcher")
-            assets.put("small_image", AERIX_LOGO_URL)
-            assets.put("small_text", "Aerix Launcher — Tap to join Discord")
-        } else {
-            assets.put("large_image", AERIX_LOGO_URL)
-            assets.put("large_text", if (usingMinecraftProfile)
-                "Aerix Launcher — Minecraft Java Edition on Android" else "Aerix Launcher — Official Website & Info")
-            if (usingMinecraftProfile) {
+        val validServerIcon = activeServerIconUrl?.takeIf { clickable && inGameMode && isValidHttpAssetUrl(it) }
+        val stackCaption = listOfNotNull(
+            activeModpackName?.let { "Modpack: $it" },
+            listOfNotNull(activeLoaderName, activeMcVersion).joinToString(" ").takeIf { it.isNotBlank() },
+            if (activeModCount > 0) "$activeModCount mods" else null
+        ).joinToString(" · ").ifBlank { state }
+
+        when {
+            validServerIcon != null -> {
+                val serverLabel = activeServerName ?: activeServerAddress ?: "Minecraft Server"
+                val addrNote = activeServerAddress?.takeIf { !it.equals(serverLabel, true) }?.let { " ($it)" } ?: ""
+                assets.put("large_image", validServerIcon)
+                assets.put("large_text", "Server: $serverLabel$addrNote · ${activeActivityLine ?: "Playing Multiplayer"}".take(128))
+                if (validPackIcon != null) {
+                    assets.put("small_image", validPackIcon)
+                    assets.put("small_text", "$stackCaption · via Aerix Launcher".take(128))
+                } else {
+                    assets.put("small_image", AERIX_LOGO_URL)
+                    assets.put("small_text", "Aerix Launcher · $stackCaption".take(128))
+                }
+            }
+            validPackIcon != null -> {
+                assets.put("large_image", validPackIcon)
+                assets.put("large_text", "$stackCaption · ${activeActivityLine ?: state}".take(128))
                 assets.put("small_image", AERIX_LOGO_URL)
-                assets.put("small_text", "Powered by Aerix Launcher")
+                assets.put("small_text", "Aerix Launcher — ${activeActivityLine ?: "Tap to join Discord"}".take(128))
+            }
+            else -> {
+                assets.put("large_image", AERIX_LOGO_URL)
+                assets.put("large_text", if (usingMinecraftProfile) {
+                    "Aerix Launcher · $stackCaption".take(128)
+                } else {
+                    "Aerix Launcher — Official Website & Info"
+                })
+                if (usingMinecraftProfile) {
+                    assets.put("small_image", AERIX_LOGO_URL)
+                    assets.put("small_text", "Powered by Aerix Launcher")
+                }
             }
         }
+        val sig = "$cardName|$effectiveDetails|$state|${assets.optString("large_image")}|${assets.optString("small_image")}|${activity.optString("party")}"
+        if (sig == lastSentSignature) return
+        lastSentSignature = sig
+
         if (clickable) {
-            activity.put("details_url", AERIX_WEBSITE_URL)
+            val serverPageUrl = activeServerAddress?.takeIf { validServerIcon != null }?.let {
+                "https://mcsrvstat.us/server/$it"
+            }
+            val packUrl = activeModpackPageUrl?.takeIf { isValidHttpAssetUrl(it) }
+            activity.put("details_url", packUrl ?: AERIX_WEBSITE_URL)
             activity.put("state_url", AERIX_DISCORD_URL)
-            assets.put("large_url", AERIX_WEBSITE_URL)
-            if (validPackIcon != null || usingMinecraftProfile) assets.put("small_url", AERIX_DISCORD_URL)
+            assets.put("large_url", serverPageUrl ?: packUrl ?: AERIX_WEBSITE_URL)
+            if (validPackIcon != null || validServerIcon != null || usingMinecraftProfile) {
+                assets.put("small_url", packUrl ?: AERIX_DISCORD_URL)
+            }
             if (supportsExtendedFields) {
                 val buttons = JSONArray()
                     .put(
@@ -1124,6 +1627,7 @@ object AerixDiscordPresence {
 
         const val HOME = "Browsing the dashboard"
         const val LIBRARY = "Browsing instances"
+        const val MUSICS = "Listening to music"
         const val DISCOVER = "Browsing versions"
         const val CREATE_INSTANCE = "Creating an instance"
         const val MODPACKS = "Browsing Aerix modpacks"
@@ -1139,6 +1643,7 @@ object AerixDiscordPresence {
             null, "HOME" -> HOME
             "AERIX_CLIENT" -> AERIX_CLIENT
             "LIBRARY" -> LIBRARY
+            "MUSICS" -> MUSICS
             "DISCOVER", "DOWNLOADS" -> DISCOVER
             "CREATE_INSTANCE" -> CREATE_INSTANCE
             "MODPACKS" -> MODPACKS

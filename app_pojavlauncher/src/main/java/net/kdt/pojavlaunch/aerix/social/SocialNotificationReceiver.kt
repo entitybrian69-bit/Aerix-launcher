@@ -80,23 +80,22 @@ class SocialNotificationReceiver : BroadcastReceiver() {
             }
 
             AerixDiscordPresence.ACTION_DISCORD_GAME_STARTED -> {
-                val instanceName = intent.getStringExtra(AerixDiscordPresence.EXTRA_INSTANCE_NAME)
-                val mcVersion = intent.getStringExtra(AerixDiscordPresence.EXTRA_MC_VERSION)
-                val modpackIconUrl = intent.getStringExtra(AerixDiscordPresence.EXTRA_MODPACK_ICON_URL)
-                val startedAt = intent.getLongExtra(AerixDiscordPresence.EXTRA_STARTED_AT, 0L)
-                AerixDiscordPresence.handleGameStartedBroadcast(
-                    app,
-                    instanceName,
-                    mcVersion,
-                    startedAt,
-                    modpackIconUrl
-                )
+                AerixDiscordPresence.handleGameBroadcast(app, intent, isUpdate = false)
+            }
+
+            AerixDiscordPresence.ACTION_DISCORD_GAME_UPDATE -> {
+                AerixDiscordPresence.handleGameBroadcast(app, intent, isUpdate = true)
             }
 
             AerixDiscordPresence.ACTION_DISCORD_SCHEDULE_CLEAR -> {
-                val pending = goAsync()
-                AerixDiscordPresence.handleScheduleClearBroadcast(app) {
-                    runCatching { pending.finish() }
+                val delayMs = intent.getLongExtra(AerixDiscordPresence.EXTRA_DELAY_MS, 0L)
+                if (delayMs > 0L) {
+                    AerixDiscordPresence.handleScheduleClearBroadcast(app, delayMs = delayMs)
+                } else {
+                    val pending = goAsync()
+                    AerixDiscordPresence.handleScheduleClearBroadcast(app, delayMs = 0L) {
+                        runCatching { pending.finish() }
+                    }
                 }
             }
 

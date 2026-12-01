@@ -21,13 +21,44 @@ add_subdirectory(glfw)
 # swap-interval changes, Java callback per frame, or edits to the GLFW submodule.
 add_library(aerix_frame_counter SHARED fps/frame_counter.c fps/frame_counter_jni.c)
 set_target_properties(aerix_frame_counter PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+add_library(aerix_ltw_guard SHARED ltw_guard/ltw_compat_guard.c)
+set_target_properties(aerix_ltw_guard PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_link_libraries(aerix_ltw_guard PRIVATE dl log)
 get_target_property(AERIX_GLFW_SOURCE_DIR glfw SOURCE_DIR)
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/context.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS "glfwSwapBuffers=aerixOriginalSwapBuffers")
-target_sources(glfw PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_frame_hook.c")
-target_include_directories(glfw PRIVATE "${AERIX_GLFW_SOURCE_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/fps")
-target_link_libraries(glfw PRIVATE aerix_frame_counter)
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/egl_context.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
+    COMPILE_DEFINITIONS "_glfwInitEGL=aerixOriginalInitEGL")
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        "ANativeWindow_fromSurface=aerix_ANativeWindow_fromSurface"
+        "ANativeWindow_acquire=aerix_ANativeWindow_acquire"
+        "ANativeWindow_release=aerix_ANativeWindow_release"
+        "ANativeWindow_setBuffersGeometry=aerix_ANativeWindow_setBuffersGeometry"
+        "ANativeWindow_getWidth=aerix_ANativeWindow_getWidth"
+        "ANativeWindow_getHeight=aerix_ANativeWindow_getHeight"
+        "pthread_cond_wait=aerix_pthread_cond_wait"
+        "updateNativeWindowDimensions=aerixOriginalUpdateNativeWindowDimensions"
+        "_glfwManageEglSurfaceAndroid=aerixOriginalManageEglSurfaceAndroid"
+        "Java_git_artdeell_dnbootstrap_glfw_GLFW_nativeSurfaceCreated=aerixOriginalNativeSurfaceCreated"
+        "Java_git_artdeell_dnbootstrap_glfw_GLFW_nativeSurfaceDestroyed=aerixOriginalNativeSurfaceDestroyed"
+        "Java_git_artdeell_dnbootstrap_glfw_GLFW_nativeSurfaceUpdated=aerixOriginalNativeSurfaceUpdated")
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window_hook.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        "_glfwDisablePrerotationAndroid=aerixOriginalDisablePrerotationAndroid")
+target_sources(glfw PRIVATE
+    "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_frame_hook.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_android_guard.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c")
+target_include_directories(glfw PRIVATE
+    "${AERIX_GLFW_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/fps"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard")
+target_link_libraries(glfw PRIVATE aerix_frame_counter aerix_ltw_guard)
 
 
 target_compile_options(glfw PRIVATE -Wno-nullability-completeness)
@@ -63,8 +94,8 @@ add_library(pojavexec SHARED
         minibridge.c
 )
 
-target_include_directories(pojavexec PRIVATE .)
-target_link_libraries(pojavexec PRIVATE log mojoexec)
+target_include_directories(pojavexec PRIVATE . ltw_guard)
+target_link_libraries(pojavexec PRIVATE log mojoexec aerix_ltw_guard)
 
 add_library(pojavexec_awt SHARED
 		awt/awt.c
@@ -85,39 +116,3 @@ add_library(awt_xawt SHARED
         awt_xawt/xawt_fake.c
 )
 target_link_libraries(awt_xawt PRIVATE awt_headless)
-
-# ------ MobileGlues info getter ------
-
-add_library(mobileglues_info_getter SHARED
-        mobileglues/mobileglues_info_getter.cpp
-)
-
-find_library(android-lib android)
-find_library(log-lib log)
-
-target_compile_options(mobileglues_info_getter PRIVATE
-        -Oz
-        -fdata-sections
-        -ffunction-sections
-        -fvisibility=hidden
-        -fvisibility-inlines-hidden
-        -fno-rtti
-        -fno-exceptions
-        -flto
-)
-
-target_link_options(mobileglues_info_getter PRIVATE
-        -Wl,--gc-sections
-        -Wl,--strip-all
-        -flto
-)
-
-target_include_directories(mobileglues_info_getter PRIVATE
-        mobileglues
-)
-
-target_link_libraries(mobileglues_info_getter
-        ${android-lib}
-        ${log-lib}
-        dl
-)

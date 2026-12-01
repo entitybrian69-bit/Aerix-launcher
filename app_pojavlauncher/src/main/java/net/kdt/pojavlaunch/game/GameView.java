@@ -60,6 +60,12 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     /* View holding the surface, either a SurfaceView or a TextureView */
     View mSurface;
     GameCursorView mCursorView;
+    private Surface mDisplaySurface;
+    private net.kdt.pojavlaunch.recording.RecordingSurfaceTee mSurfaceTee;
+    private Surface mPendingCleanEncoderSurface;
+    private int mPendingCleanEncoderWidth;
+    private int mPendingCleanEncoderHeight;
+    private int mPendingCleanEncoderFps;
 
     private final InGameEventProcessor mIngameProcessor = new InGameEventProcessor(this, mSensitivityFactor);
     private final InGUIEventProcessor mInGUIProcessor = new InGUIEventProcessor(this);
@@ -94,15 +100,6 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     private void setUpPointerCapture() {
         if(mPointerCapture != null) mPointerCapture.detach();
         mPointerCapture = new AndroidPointerCapture(mCursorView, this);
-    }
-
-    /**
-     * The view holding the game's own frames - a SurfaceView or a TextureView, whichever render path this
-     * device picked. The recorder reads from it to build a video without the control layer in it, since
-     * the control layer is a sibling of this view and never part of its contents.
-     */
-    public View getRecordingSurfaceView() {
-        return mSurface;
     }
 
     /** Initialize the view and all its settings
@@ -166,6 +163,23 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         } catch (Throwable ignored) { }
     }
 
+    private boolean isPhysicalMouseDevice(MotionEvent event) {
+        return event.getDevice() != null && !event.getDevice().isVirtual();
+    }
+
+    /** Restore Aerix's virtual cursor when touch focus returns after a system popup or overlay. */
+    public void restoreVirtualCursorIfTouch() {
+        noteHardwarePointer(false);
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasWindowFocus) {
+        super.onWindowFocusChanged(hasWindowFocus);
+        if (hasWindowFocus) {
+            noteHardwarePointer(false);
+        }
+    }
+
     /**
      * The touch event for both grabbed an non-grabbed mouse state on the touch screen
      * Does not cover the virtual mouse touchpad
@@ -179,11 +193,13 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         for (int i = 0; i < e.getPointerCount(); i++) {
             int toolType = e.getToolType(i);
             if(toolType == MotionEvent.TOOL_TYPE_MOUSE) {
-                noteHardwarePointer(true);
-                if(Tools.isAndroid8OrHigher() &&
-                        mPointerCapture != null) {
-                    mPointerCapture.handleAutomaticCapture();
-                    return true;
+                if (hasWindowFocus() && isPhysicalMouseDevice(e)) {
+                    noteHardwarePointer(true);
+                    if(Tools.isAndroid8OrHigher() &&
+                            mPointerCapture != null) {
+                        mPointerCapture.handleAutomaticCapture();
+                        return true;
+                    }
                 }
             }else if(toolType != MotionEvent.TOOL_TYPE_STYLUS) continue;
 
@@ -195,6 +211,7 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
             Platform.sendCursorPosition();
             return true; //mouse event handled successfully
         }
+        noteHardwarePointer(false);
         if (mIngameProcessor == null || mInGUIProcessor == null) return true;
         boolean ret = mCurrentTouchProcessor.processTouchEvent(e);
         // Keep cursor on screen if panning with IME inset
@@ -248,13 +265,20 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
         switch(event.getActionMasked()) {
             case MotionEvent.ACTION_HOVER_MOVE:
-                noteHardwarePointer(true);
+                if (hasWindowFocus() && isPhysicalMouseDevice(event)) {
+                    noteHardwarePointer(true);
+                }
                 Platform.cursorX = event.getX(mouseCursorIndex) / cursorRatioX;
                 Platform.cursorY = event.getY(mouseCursorIndex) / cursorRatioY;
                 Platform.sendCursorPosition();
                 return true;
             case MotionEvent.ACTION_HOVER_ENTER:
-                noteHardwarePointer(true);
+                if (hasWindowFocus() && isPhysicalMouseDevice(event)) {
+                    noteHardwarePointer(true);
+                }
+                return true;
+            case MotionEvent.ACTION_HOVER_EXIT:
+                noteHardwarePointer(false);
                 return true;
             case MotionEvent.ACTION_SCROLL:
                 CallbackBridge.sendScroll(event.getAxisValue(MotionEvent.AXIS_HSCROLL), event.getAxisValue(MotionEvent.AXIS_VSCROLL));
@@ -354,6 +378,10 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
             Log.w("MGLSurface", "Attempt to refresh size on null surface");
             return;
         }
+        Context context = getContext();
+        if (context instanceof Activity && ((Activity) context).isDestroyed()) {
+            return;
+        }
         // The surface belongs to us, its display belongs to the system. While a window is being torn
         // down or re-attached - backgrounding the launcher, returning to it, a fold, a second screen -
         // Surface.getDisplay() is allowed to answer null, and reading a rate off that would take the
@@ -413,7 +441,29 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     @Override
     public void onSurfaceAvailable(Surface surface) {
-        Platform.updateSurface(surface);
+        mDisplaySurface = surface;
+        Surface targetSurface = surface;
+        if (mPendingCleanEncoderSurface != null || mSurfaceTee != null) {
+            if (mSurfaceTee == null) {
+                mSurfaceTee = new net.kdt.pojavlaunch.recording.RecordingSurfaceTee();
+            }
+            Surface teeSurface = mSurfaceTee.attachDisplaySurface(surface, windowWidth, windowHeight);
+            if (teeSurface != null) {
+                targetSurface = teeSurface;
+                if (mPendingCleanEncoderSurface != null) {
+                    Surface pending = mPendingCleanEncoderSurface;
+                    int w = mPendingCleanEncoderWidth;
+                    int h = mPendingCleanEncoderHeight;
+                    int fps = mPendingCleanEncoderFps;
+                    mPendingCleanEncoderSurface = null;
+                    mSurfaceTee.attachRecorderSurface(pending, w, h, fps);
+                }
+            } else {
+                mSurfaceTee.release();
+                mSurfaceTee = null;
+            }
+        }
+        Platform.updateSurface(targetSurface);
         if(mRefreshOnly) return;
         realStart();
         mRefreshOnly = true;
@@ -421,14 +471,77 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     @Override
     public void onSurfaceResized() {
-        if(PLATFORM != null)
-            PLATFORM.surfaceUpdated();
+        if (mSurfaceTee != null) {
+            mSurfaceTee.updateDefaultBufferSize(windowWidth, windowHeight);
+        }
+        Platform.updateSurfaceDimensions();
     }
 
     @Override
     public void onSurfaceDestroyed() {
-        if(PLATFORM != null)
-            PLATFORM.surfaceDestroyed();
+        mDisplaySurface = null;
+        Platform.destroySurface();
+        if (mSurfaceTee != null) {
+            mSurfaceTee.detachDisplaySurface();
+        }
+    }
+
+    public boolean attachCleanRecorderSurface(Surface encoderSurface, int width, int height, int targetFps) {
+        if (encoderSurface == null || !encoderSurface.isValid()) return false;
+        if (mDisplaySurface == null || !mDisplaySurface.isValid()) {
+            mPendingCleanEncoderSurface = encoderSurface;
+            mPendingCleanEncoderWidth = width;
+            mPendingCleanEncoderHeight = height;
+            mPendingCleanEncoderFps = targetFps;
+            return true;
+        }
+        if (mSurfaceTee == null) {
+            mSurfaceTee = new net.kdt.pojavlaunch.recording.RecordingSurfaceTee();
+        }
+        Surface teeSurface = mSurfaceTee.attachDisplaySurface(mDisplaySurface, windowWidth, windowHeight);
+        if (teeSurface == null) {
+            mSurfaceTee.release();
+            mSurfaceTee = null;
+            return false;
+        }
+        mPendingCleanEncoderSurface = null;
+        boolean attached = mSurfaceTee.attachRecorderSurface(encoderSurface, width, height, targetFps);
+        if (!attached) {
+            mSurfaceTee.release();
+            mSurfaceTee = null;
+            return false;
+        }
+        Platform.updateSurface(teeSurface);
+        return true;
+    }
+
+    public void detachCleanRecorderSurface() {
+        if (mPendingCleanEncoderSurface != null) {
+            try { mPendingCleanEncoderSurface.release(); } catch (Throwable ignored) { }
+            mPendingCleanEncoderSurface = null;
+        }
+        if (mSurfaceTee != null) {
+            mSurfaceTee.detachRecorderSurface();
+            if (mDisplaySurface != null && mDisplaySurface.isValid()) {
+                Platform.updateSurface(mDisplaySurface);
+            }
+            mSurfaceTee.release();
+            mSurfaceTee = null;
+        }
+    }
+
+    public void releaseSurfaceTee() {
+        detachCleanRecorderSurface();
+        if (mSurfaceTee != null) {
+            mSurfaceTee.release();
+            mSurfaceTee = null;
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        releaseSurfaceTee();
+        super.onDetachedFromWindow();
     }
 
     /** A small interface called when the listener is ready for the first time */

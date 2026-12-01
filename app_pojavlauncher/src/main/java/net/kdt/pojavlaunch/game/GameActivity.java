@@ -143,6 +143,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     private ResultReceiver mStartAck;
     private boolean mStartupPrepared;
     private boolean mResumedForLaunch;
+    private long mSuppressEscapeUntilMs = 0L;
 
     private QuickSettingSideDialog mQuickSettingSideDialog;
 
@@ -258,6 +259,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         Intent gameServiceIntent = new Intent(this, GameService.class);
         // Start the service a bit early
         ContextCompat.startForegroundService(this, gameServiceIntent);
+        // Rejoining the game always brings the floating Aerix button back if it was hidden.
+        net.kdt.pojavlaunch.customcontrols.handleview.MenuButtonVisibility.showOnRejoin(this);
         initLayout(R.layout.activity_basemain);
 
         Platform.initialize(this, launcherGLView);
@@ -284,9 +287,13 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             if (mGameMenuOverlay != null) {
                 mGameMenuOverlay.onImeInsetsChanged(imeBottom);
             }
+            if (mAerixClientOverlay != null) {
+                mAerixClientOverlay.onImeInsetsChanged(imeBottom);
+            }
             if(launcherGLView.mSurface == null)
                 return insets;
-            if (mGameMenuOverlay != null && mGameMenuOverlay.isMenuShown()) {
+            if ((mGameMenuOverlay != null && mGameMenuOverlay.isMenuShown())
+                    || (mAerixClientOverlay != null && mAerixClientOverlay.isBlockingModalOpen())) {
                 launcherGLView.mSurface.setTranslationY(0);
                 launcherGLView.mCursorView.setTranslationY(0);
                 mImeHeight = 0;
@@ -464,9 +471,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             net.kdt.pojavlaunch.aerix.social.SocialBackend.onGameStarted(this, instance, version);
             net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameStarted(
                     this,
-                    instance != null ? instance.name : null,
+                    instance,
                     version,
-                    instance != null ? instance.modpackIconUrl : null
+                    launchServer
             );
 
             setTitle("MojoLauncher (" + version + ")");
@@ -532,28 +539,24 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         mControlLayout.toggleControlVisible();
     }
 
-    /**
-     * The view the game renders into, for the recorder's game-surface capture. Null until the game has a
-     * window, which is the case the recorder treats as "this session cannot be clean" and mirrors the
-     * display instead.
-     */
-    public View getRecordingSurfaceView() {
-        return launcherGLView != null ? launcherGLView.getRecordingSurfaceView() : null;
+    public boolean attachCleanRecorderSurface(android.view.Surface encoderSurface, int width, int height, int fps) {
+        if (launcherGLView == null) return false;
+        return launcherGLView.attachCleanRecorderSurface(encoderSurface, width, height, fps);
+    }
+
+    public void detachCleanRecorderSurface() {
+        if (launcherGLView != null) {
+            launcherGLView.detachCleanRecorderSurface();
+        }
     }
 
     /**
-     * Puts the on-screen controls in or out of what a screen recording captures.
-     *
-     * A recording built from the game's own frames never contains them, which is the preferred path. This
-     * is the fallback for when a session captures the display instead: the only way to leave the buttons
-     * out of a mirrored display is to stop drawing them, and the only safe way to do that mid-game is
-     * alpha, since a hidden control stops receiving touches and the player would be unable to play until
-     * the recording ended. The recorder calls this when a session that opted out of controls starts, and
-     * when it finishes.
+     * Kept for callers expecting the legacy hook; touch controls now remain visible on screen
+     * while clean surface-tee capture excludes them from the recorded video.
      */
     public void setControlsCapturedInRecording(boolean captured) {
         if (mControlLayout == null) return;
-        mControlLayout.setRecordingOpacity(captured ? 1f : 0f);
+        mControlLayout.setRecordingOpacity(1f);
     }
 
     @Override
@@ -589,6 +592,20 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             // and the Aerix menu button stay usable and visible the whole time.
             net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper.attach(mControlLayout);
         }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        net.kdt.pojavlaunch.customcontrols.handleview.MenuButtonVisibility.showOnRejoin(this);
+        if (mDrawerPullButton != null) mDrawerPullButton.refreshVisibility();
+    }
+
+    @Override
+    protected void onRestart() {
+        super.onRestart();
+        net.kdt.pojavlaunch.customcontrols.handleview.MenuButtonVisibility.showOnRejoin(this);
+        if (mDrawerPullButton != null) mDrawerPullButton.refreshVisibility();
     }
 
     @Override
@@ -654,6 +671,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         super.onStart();
         PLATFORM.setVisible(true);
         net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameResumed(this);
+        net.kdt.pojavlaunch.aerix.music.AerixMusicController.INSTANCE.attach(this);
     }
 
     @Override
@@ -662,6 +680,22 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         PLATFORM.setVisible(false);
         net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameStopped(this);
         super.onStop();
+    }
+
+    @Override
+    public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_RUNNING_MODERATE) {
+            net.kdt.pojavlaunch.aerix.music.MusicArtworkImageKt.clearMusicArtworkCache();
+            net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper.detach();
+        }
+    }
+
+    @Override
+    public void onLowMemory() {
+        super.onLowMemory();
+        net.kdt.pojavlaunch.aerix.music.MusicArtworkImageKt.clearMusicArtworkCache();
+        net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper.detach();
     }
 
     /**
@@ -725,7 +759,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     protected void onDestroy() {
         net.kdt.pojavlaunch.aerix.social.SocialBackend.onGameStopped();
         net.kdt.pojavlaunch.aerix.social.SocialBackend.shutdownBackgroundActivity(getApplicationContext());
-        net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameStopped(this);
+        net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameDestroyed(this);
         // Nothing of ours outlives the activity: if the player backs out during the boot, the
         // wallpaper goes with the screen.
         net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper.detach();
@@ -733,6 +767,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         // The loopback endpoint that gave the game its profile and skin is done with the game.
         net.kdt.pojavlaunch.aerix.bridge.AerixSkinServer.stop();
         if (mRecorder != null) mRecorder.destroy();
+        if (launcherGLView != null) launcherGLView.releaseSurfaceTee();
         net.kdt.pojavlaunch.aerix.client.AerixKeyTapWindow.dismiss();
         super.onDestroy();
         ContextExecutor.clearActivity();
@@ -761,7 +796,11 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         super.onPostResume();
         if(!(PLATFORM instanceof DummyBackend)) hideLoadingScreen();
         if(launcherGLView != null)  // Useful when backing out of the app
-            Tools.MAIN_HANDLER.postDelayed(() -> launcherGLView.refreshSize(), 500);
+            Tools.MAIN_HANDLER.postDelayed(() -> {
+                if (!isFinishing() && !isDestroyed() && launcherGLView != null && launcherGLView.isAttachedToWindow()) {
+                    launcherGLView.refreshSize();
+                }
+            }, 500);
         mResumedForLaunch = true;
         acknowledgeLaunchWhenReady();
     }
@@ -943,6 +982,38 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         if (mRecorder != null) mRecorder.show();
     }
 
+    public void onRecorderPanelVisibilityChanged(boolean shown) {
+        if (launcherGLView == null) return;
+        if (shown) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                launcherGLView.releasePointerCapture();
+            }
+            launcherGLView.clearFocus();
+        } else {
+            mSuppressEscapeUntilMs = android.os.SystemClock.uptimeMillis() + 300L;
+            if ((mGameMenuOverlay == null || !mGameMenuOverlay.isMenuShown())
+                    && (mAerixClientOverlay == null || !mAerixClientOverlay.isBlockingModalOpen())) {
+                launcherGLView.requestFocus();
+            }
+        }
+    }
+
+    public void onClientModalVisibilityChanged(boolean shown) {
+        if (launcherGLView == null) return;
+        if (shown) {
+            if (touchCharInput != null) touchCharInput.disable();
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                launcherGLView.releasePointerCapture();
+            }
+            launcherGLView.clearFocus();
+        } else {
+            mSuppressEscapeUntilMs = android.os.SystemClock.uptimeMillis() + 300L;
+            if (mGameMenuOverlay == null || !mGameMenuOverlay.isMenuShown()) {
+                launcherGLView.requestFocus();
+            }
+        }
+    }
+
     /**
      * The recorder, for the in-game options panel.
      *
@@ -1017,6 +1088,21 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        if (mRecorder != null && mRecorder.isPanelOpen()) {
+            int keyCode = event.getKeyCode();
+            if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+                    || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
+                return super.dispatchKeyEvent(event);
+            }
+            if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
+                if (event.getAction() == KeyEvent.ACTION_UP) {
+                    mRecorder.dismissPanel();
+                }
+                return true;
+            }
+            super.dispatchKeyEvent(event);
+            return true;
+        }
         // The menu is on top of the game and takes the back button: if the soft keyboard is up
         // inside In-Game Socials / Downloads it dismisses the keyboard first, then navigates back.
         if (mGameMenuOverlay != null && mGameMenuOverlay.isMenuShown()) {
@@ -1046,7 +1132,9 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             }
             if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {
                 if (event.getAction() == KeyEvent.ACTION_UP) {
-                    mAerixClientOverlay.handleBackPress();
+                    if (!mAerixClientOverlay.dismissKeyboardIfShown()) {
+                        mAerixClientOverlay.handleBackPress();
+                    }
                 }
                 return true;
             }
@@ -1064,6 +1152,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         if(!(handleEvent = launcherGLView.processKeyEvent(event))) {
             if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && !touchCharInput.isEnabled()) {
                 if(event.getAction() != KeyEvent.ACTION_UP) return true; // We eat it anyway
+                if (android.os.SystemClock.uptimeMillis() < mSuppressEscapeUntilMs) return true;
                 CallbackBridge.sendKeyPress(KeyEvent.KEYCODE_ESCAPE);
                 return true;
             }
@@ -1136,6 +1225,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     private void hideGameMenu() {
         if (mGameMenuOverlay == null) return;
+        mSuppressEscapeUntilMs = android.os.SystemClock.uptimeMillis() + 300L;
         mDrawerPullButton.setMenuShowing(false);
         mGameMenuOverlay.hideMenu();
         if (launcherGLView != null) {
@@ -1204,6 +1294,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         // (which is *also* an InputDevice.SOURCE_MOUSE when controlling a cursor)
         return (eventSource & InputDevice.SOURCE_MOUSE_RELATIVE) != 0 ||
                 (eventSource & InputDevice.SOURCE_MOUSE) != 0;
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(MotionEvent ev) {
+        if (launcherGLView != null && ev.getPointerCount() > 0 && ev.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER) {
+            launcherGLView.restoreVirtualCursorIfTouch();
+        }
+        return super.dispatchTouchEvent(ev);
     }
 
     @Override

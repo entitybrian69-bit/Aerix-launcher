@@ -158,8 +158,6 @@ import net.kdt.pojavlaunch.aerix.components.SliderSettingRow
 import net.kdt.pojavlaunch.aerix.components.SwitchSettingRow
 import net.kdt.pojavlaunch.aerix.components.getMiraiInstanceRendererId
 import net.kdt.pojavlaunch.aerix.components.miraiRendererEntries
-import net.kdt.pojavlaunch.aerix.components.MiraiRendererEntry
-import net.kdt.pojavlaunch.game.renderer.MobileGluesWarning
 import net.kdt.pojavlaunch.aerix.components.saveMiraiInstanceRendererId
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
@@ -1206,10 +1204,42 @@ private fun InstanceContentPane(
                                 )
                                 Text(
                                     text = Formatter.formatShortFileSize(context, entry.sizeBytes) + " \u00B7 " +
-                                        DateFormat.getMediumDateFormat(context).format(Date(entry.lastModified)),
+                                        DateFormat.getMediumDateFormat(context).format(Date(entry.lastModified)) +
+                                        if (kind == ContentKind.RESOURCE_PACKS) {
+                                            " \u00B7 " + if (entry.enabled) "Active" else "Inactive"
+                                        } else "",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = AerixSurface.textSecondary,
-                                    maxLines = 1
+                                    color = if (kind == ContentKind.RESOURCE_PACKS && entry.enabled) accent else AerixSurface.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            if (!selection.selecting && kind == ContentKind.RESOURCE_PACKS &&
+                                entry.name != net.kdt.pojavlaunch.aerix.client.AerixClientPackGenerator.PACK_FILE_NAME
+                            ) {
+                                Switch(
+                                    modifier = Modifier.scale(0.75f),
+                                    checked = entry.enabled,
+                                    enabled = !selection.busy && !loading && !optimizing,
+                                    onCheckedChange = { enabled ->
+                                        if (!selection.busy && !loading && !optimizing) scope.launch {
+                                            selection.busy = true
+                                            try {
+                                                val ok = try { PojavContentBridge.setResourcePackEnabled(entry, enabled) }
+                                                catch (cancelled: kotlinx.coroutines.CancellationException) { throw cancelled }
+                                                catch (_: Exception) { false }
+                                                if (!ok) Toast.makeText(context, failedText, Toast.LENGTH_SHORT).show()
+                                                revision++
+                                            } finally { selection.busy = false }
+                                        }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedThumbColor = AerixSurface.onAction,
+                                        checkedTrackColor = AerixSurface.action,
+                                        uncheckedThumbColor = AerixSurface.textSecondary,
+                                        uncheckedTrackColor = AerixSurface.panelRaised,
+                                        uncheckedBorderColor = AerixSurface.panelRaised
+                                    )
                                 )
                             }
                             if (!selection.selecting && kind == ContentKind.RESOURCE_PACKS && entry.file.isFile && entry.name.endsWith(".zip", ignoreCase = true)) {
@@ -1278,35 +1308,6 @@ private fun InstanceSettingsPane(
     val rendererEntries = remember { miraiRendererEntries(activity, includeFollowGlobal = true) }
     var currentMiraiRendererId by remember(draft.renderer) {
         mutableStateOf(getMiraiInstanceRendererId(activity, instanceKey, draft.renderer))
-    }
-    // Picking MobileGlues here is held until the warning has been read, exactly like the settings
-    // page: the instance is not changed while the dialog is open.
-    var pendingMobileGlues by remember { mutableStateOf<MiraiRendererEntry?>(null) }
-    pendingMobileGlues?.let { entry ->
-        val close = { pendingMobileGlues = null }
-        MobileGluesWarningDialog(
-            versionId = draft.versionId,
-            onConfirm = {
-                close()
-                currentMiraiRendererId = entry.uniqueId
-                draft.renderer = entry.backendRendererId
-                saveMiraiInstanceRendererId(instanceKey, entry)
-                PojavInstanceEditorBridge.save(activity)
-            },
-            onRecommended = { recommended ->
-                close()
-                // The renderer this instance's version wants, taken from the list the device
-                // actually offers; the plain "Follow Global" entry stays reachable as the fallback.
-                val replacement = rendererEntries.firstOrNull { it.uniqueId == recommended }
-                if (replacement != null) {
-                    currentMiraiRendererId = replacement.uniqueId
-                    draft.renderer = replacement.backendRendererId
-                    saveMiraiInstanceRendererId(instanceKey, replacement)
-                    PojavInstanceEditorBridge.save(activity)
-                }
-            },
-            onDismiss = close
-        )
     }
 
     val runtimeChoices = remember {
@@ -1458,15 +1459,10 @@ private fun InstanceSettingsPane(
                     MiraiRendererSummaryLayout(renderer = item)
                 },
                 onValueChange = { entry ->
-                    if (MobileGluesWarning.applies(entry.backendRendererId)) {
-                        // Nothing is written until the warning is answered.
-                        pendingMobileGlues = entry
-                    } else {
-                        currentMiraiRendererId = entry.uniqueId
-                        draft.renderer = entry.backendRendererId
-                        saveMiraiInstanceRendererId(instanceKey, entry)
-                        PojavInstanceEditorBridge.save(activity)
-                    }
+                    currentMiraiRendererId = entry.uniqueId
+                    draft.renderer = entry.backendRendererId
+                    saveMiraiInstanceRendererId(instanceKey, entry)
+                    PojavInstanceEditorBridge.save(activity)
                 }
             )
 

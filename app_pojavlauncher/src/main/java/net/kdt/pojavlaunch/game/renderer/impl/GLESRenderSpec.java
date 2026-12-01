@@ -45,6 +45,23 @@ public abstract class GLESRenderSpec implements RenderSpec {
     }
 
     public static class LTWRenderSpec extends GLESRenderSpec {
+        @Override
+        public void setupEnvironment(Context context, Map<String, String> envMap) {
+            super.setupEnvironment(context, envMap);
+            // LTW defaults LTW_COHERENT_DYNAMIC_STORAGE=true and advertises GL_ARB_buffer_storage,
+            // which maps dynamic buffers as persistent-coherent and crashes on world entry on
+            // mobile drivers with MC 1.20.1 modded renderers (Embeddium/EpicFight/Avalon).
+            // Users can still override via custom_env.txt (applied later in JREUtils).
+            if (!envMap.containsKey("LTW_HIDE_BUFFER_STORAGE")) {
+                envMap.put("LTW_HIDE_BUFFER_STORAGE", "1");
+            }
+            if (!envMap.containsKey("LTW_COHERENT_DYNAMIC_STORAGE")) {
+                envMap.put("LTW_COHERENT_DYNAMIC_STORAGE", "0");
+            }
+            if (!envMap.containsKey("AERIX_LTW_COMPAT_GUARD")) {
+                envMap.put("AERIX_LTW_COMPAT_GUARD", "1");
+            }
+        }
         public boolean compatibleDevice(Context context) {
             return JREUtils.getDetectedVersion() >= 3 && new File(Tools.NATIVE_LIB_DIR, this.library()).exists();
         }
@@ -119,36 +136,6 @@ public abstract class GLESRenderSpec implements RenderSpec {
        }
      }
 
-     public static class MgRenderSpec extends GLESRenderSpec {
-       public boolean compatibleDevice(Context context) {
-         return JREUtils.getDetectedVersion() >= 3 && new File(Tools.NATIVE_LIB_DIR, this.library()).exists(); 
-      }
-       public String name() {
-         return "MG-ES";
-       }
-
-       public int displayName() {
-         return R.string.mcl_setting_renderer_mobileglues;
-       }
-
-       public void setupEnvironment(Context context, Map<String, String> envMap) {
-          envMap.put("MG_DIR_PATH", Tools.DIR_DATA + "/MobileGlues");
-       }
-
-       public String tag() {
-         return Renderers.MOBILEGLUES_RENDERER;
-       }
-
-       public String library() {
-         return "libmobileglues.so";
-       }
-
-       protected int glesVersion() {
-        return 3;
-       }
-
-     }
-
      public static class SFPEWRenderSpec extends GLESRenderSpec {
        public boolean compatibleDevice(Context context) {
          return new File(Tools.NATIVE_LIB_DIR, this.library()).exists();
@@ -174,9 +161,10 @@ public abstract class GLESRenderSpec implements RenderSpec {
          boolean hasAngelica = GameRunner.hasAngelica(gamedir);
 
          if (!hasAngelica) {
-           // SFPEW wraps MobileGlues for better stability but why not LTW? Idk
-           envMap.put("SFPEW_EGL", "libmobileglues.so");
-           envMap.put("MG_DIR_PATH", Tools.DIR_DATA + "/MobileGlues");
+           // Wrap LTW when bundled; otherwise SimpleFPEWrapper falls back to libEGL.so directly.
+           if (new File(Tools.NATIVE_LIB_DIR, "libltw.so").exists()) {
+             envMap.put("SFPEW_EGL", "libltw.so");
+           }
          }
          // If Angelica is present, don't set SFPEW_EGL (Angelica provides its own FPE)
        }

@@ -94,8 +94,10 @@ import net.kdt.pojavlaunch.aerix.ui.screens.FileManagerScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.HomeScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.InstanceEditorScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.InstanceSelectorScreen
+import net.kdt.pojavlaunch.aerix.ui.screens.JarExecutionScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.QuickToolsScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.LibraryScreen
+import net.kdt.pojavlaunch.aerix.ui.screens.MusicsScreen
 import net.kdt.pojavlaunch.aerix.bridge.AerixInstallQueue
 import net.kdt.pojavlaunch.aerix.ui.screens.AerixInstallPanel
 import net.kdt.pojavlaunch.aerix.ui.screens.AerixInstallPill
@@ -110,8 +112,11 @@ import net.kdt.pojavlaunch.aerix.ui.screens.ModpacksScreen
 @Composable
 fun AerixLauncherScreen(activity: FragmentActivity) {
     AerixNav.init()
-    net.kdt.pojavlaunch.aerix.ui.screens.FirstRunNotificationPopupHost(activity)
-    net.kdt.pojavlaunch.aerix.ui.screens.LauncherUpdateNoticeHost(activity)
+    val introPlaying = AerixIntroState.active
+    if (!introPlaying) {
+        net.kdt.pojavlaunch.aerix.ui.screens.FirstRunNotificationPopupHost(activity)
+        net.kdt.pojavlaunch.aerix.ui.screens.LauncherUpdateNoticeHost(activity)
+    }
     val section = AerixNav.section
     var clientOwnerPage by rememberSaveable { mutableStateOf(ClientOwnerPage.OWNERS) }
     val navigate: (LauncherSection) -> Unit = { target ->
@@ -144,8 +149,8 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
     val guideRegistry = remember { GuideRegistry() }
     val guideSteps = rememberGuideSteps()
     val notificationPromptAnswered = AerixPreferences.notificationPromptShown
-    LaunchedEffect(notificationPromptAnswered) {
-        if (!notificationPromptAnswered) return@LaunchedEffect
+    LaunchedEffect(notificationPromptAnswered, introPlaying) {
+        if (introPlaying || !notificationPromptAnswered) return@LaunchedEffect
         AerixGuideState.startOnFirstRun()
         // The steps highlight things on the home page, so the tour brings you there rather than
         // starting on whichever section the launcher was left on.
@@ -155,9 +160,10 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
     }
 
     // Discord Rich Presence: the launcher is on screen, and it says which page you are on.
-    // Lifecycle clear-after-1-minute on leaving the app is driven by LauncherActivity.onStart/onStop.
+    // Lifecycle grace-period clear (5 minutes) on leaving the app is driven by LauncherActivity.onStart/onStop.
     LaunchedEffect(Unit) {
         AerixDiscordPresence.attach(activity)
+        net.kdt.pojavlaunch.aerix.music.AerixMusicController.attach(activity)
     }
     val activePartySnapshot = SocialBackend.parties
         .firstOrNull { !it.isExpired() }
@@ -198,8 +204,10 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
                             LauncherSection.OTHER_RELEASES -> net.kdt.pojavlaunch.aerix.ui.screens.OtherReleasesScreen(activity, navigate)
                             LauncherSection.HOME -> HomeScreen(activity, navigate)
                             LauncherSection.QUICK_TOOLS -> QuickToolsScreen(activity, navigate)
+                            LauncherSection.JAR_EXECUTION -> JarExecutionScreen(activity, navigate)
                             LauncherSection.INSTANCE_SELECTOR -> InstanceSelectorScreen(activity, navigate)
                             LauncherSection.AERIX_CLIENT -> ClientHubScreen(activity, clientOwnerPage) { clientOwnerPage = it }
+                            LauncherSection.MUSICS -> MusicsScreen(activity)
                             LauncherSection.LIBRARY -> LibraryScreen(activity)
                             LauncherSection.SERVERS -> ServersScreen(activity)
                             LauncherSection.MODPACKS -> ModpacksScreen(navigate)

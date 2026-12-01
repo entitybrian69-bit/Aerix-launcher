@@ -76,6 +76,7 @@ jobs:
           python3 tests/branding_identity_smoke.py
           python3 tests/data_migration_smoke.py
           python3 tests/discord_presence_logo_smoke.py
+          python3 tests/discord_detailed_presence_smoke.py
           python3 tests/social_profile_cosmetics_smoke.py
           python3 tests/skin_preview_camera_smoke.py
           python3 tests/client_background_smoke.py
@@ -84,7 +85,6 @@ jobs:
           python3 tests/fastclient_assets_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
-          python3 tests/game_surface_capture_smoke.py
           python3 tests/complaint_fixes_smoke.py
           python3 tests/mouse_cursor_recording_smoke.py
           python3 tests/authlib_263_smoke.py
@@ -99,6 +99,8 @@ jobs:
           python3 tests/previous_launch_log_smoke.py
           python3 tests/game_exit_relaunch_smoke.py
           python3 tests/rust_removed_smoke.py
+          python3 tests/mobileglues_removed_smoke.py
+          python3 -m unittest scripts/tests/test_removed_renderer.py
           python3 tests/offline_username_smoke.py
           python3 tests/aerix_cloud_skin_smoke.py
           python3 tests/game_auth_token_logging_smoke.py
@@ -114,18 +116,35 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_244_smoke.py
+          python3 tests/release_250_smoke.py
+          python3 tests/storage_directory_creation_smoke.py
+          python3 tests/intro_splash_smoke.py
+          python3 tests/flashback_compat_smoke.py
+          python3 tests/recording_partial_conversion_smoke.py
           python3 tests/recorder_panel_smoke.py
+          python3 tests/stutter_fixes_smoke.py
+          python3 tests/webview_multiprocess_smoke.py
+          python3 tests/jre_launcher_crash_fix_smoke.py
+          python3 tests/glfw_surface_lifecycle_crash_smoke.py
+          python3 tests/discord_presence_grace_period_smoke.py
           mkdir -p "$RUNNER_TEMP/aerix-migration-test"
           javac -d "$RUNNER_TEMP/aerix-migration-test" \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/tasks/DataMigrationPolicy.java \
             tests/DataMigrationPolicySmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-migration-test" net.kdt.pojavlaunch.tasks.DataMigrationPolicySmokeTest
           python3 tests/resourcepack_wiring_smoke.py
+          python3 tests/resourcepack_fixes_smoke.py
           python3 tests/vulkan_driver_import_smoke.py
           if [[ "${{ contains(github.event.head_commit.message, '[pack-fixture]') }}" == "true" ]]; then
             AERIX_PACK_TEST_FILE="$RUNNER_TEMP/senpaider-animated.zip" python3 tests/senpaider_pack_diagnostics.py
           fi
+          mkdir -p "$RUNNER_TEMP/aerix-pack-options-test"
+          javac -cp app_pojavlauncher/libs/gson-2.8.6.jar -d "$RUNNER_TEMP/aerix-pack-options-test" \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/client/ClientOptionLines.java \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/resourcepack/ResourcePackOptions.java \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/resourcepack/ResourcePackArchive.java \
+            tests/ResourcePackOptionsSmokeTest.java
+          java -cp "$RUNNER_TEMP/aerix-pack-options-test:app_pojavlauncher/libs/gson-2.8.6.jar" net.kdt.pojavlaunch.aerix.resourcepack.ResourcePackOptionsSmokeTest
           mkdir -p "$RUNNER_TEMP/aerix-pack-test"
           javac -cp app_pojavlauncher/libs/gson-2.8.6.jar -d "$RUNNER_TEMP/aerix-pack-test" \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/resourcepack/ResourcePackOptimizer.java \
@@ -173,6 +192,10 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/recording/RecordingPaths.java \
             tests/RecordingPathsSmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-recorder-test" RecordingPathsSmokeTest
+          "$RUNNER_TEMP/aerix-kotlin/bin/kotlinc" \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/recording/RecordingTimestamps.kt \
+            tests/RecordingTimestampsOfflineTest.kt -d "$RUNNER_TEMP/aerix-recorder-ts.jar"
+          java -cp "$RUNNER_TEMP/aerix-recorder-ts.jar:$RUNNER_TEMP/aerix-kotlin/lib/kotlin-stdlib.jar" RecordingTimestampsOfflineTestKt
           mkdir -p "$RUNNER_TEMP/aerix-worldshare-test"
           javac -d "$RUNNER_TEMP/aerix-worldshare-test" \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/worldshare/WorldSharePolicy.java \
@@ -187,6 +210,10 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/jre/InstanceMemory.java \
             tests/InstanceMemorySmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-memory-test" InstanceMemorySmokeTest
+          javac -d "$RUNNER_TEMP/aerix-memory-test" \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/jre/JvmGcTuning.java \
+            tests/JvmGcTuningSmokeTest.java
+          java -cp "$RUNNER_TEMP/aerix-memory-test" net.kdt.pojavlaunch.utils.jre.JvmGcTuningSmokeTest
           javac -d "$RUNNER_TEMP/aerix-memory-test" \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/client/ClientVersions.java \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/client/PackVersionFilter.java \
@@ -221,6 +248,10 @@ jobs:
             -I app_pojavlauncher/src/main/jni/fps tests/frame_counter_smoke.c \
             app_pojavlauncher/src/main/jni/fps/frame_counter.c -o "$RUNNER_TEMP/aerix-frame-test"
           "$RUNNER_TEMP/aerix-frame-test"
+          gcc -std=c11 -Wall -Wextra -Werror \
+            tests/affinity_smoke.c app_pojavlauncher/src/main/jni/affinity.c \
+            -o "$RUNNER_TEMP/aerix-affinity-test"
+          "$RUNNER_TEMP/aerix-affinity-test"
           javac -d "$RUNNER_TEMP/aerix-memory-test" \
             aerix_client_mod/src/main/java/aerix/client/mod/ClientTelemetry.java tests/ModernTelemetrySmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-memory-test" aerix.client.mod.ModernTelemetrySmokeTest

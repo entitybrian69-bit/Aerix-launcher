@@ -13,8 +13,13 @@ import android.hardware.SensorManager
 import android.os.BatteryManager
 import android.util.AttributeSet
 import android.view.MotionEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
 import android.widget.Toast
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.OnBackPressedDispatcherOwner
@@ -158,7 +163,8 @@ private enum class ClientMenuSubPage {
     TRANSFER,
     GALLERY,
     WORLD_SHARING,
-    SOCIALS
+    SOCIALS,
+    MUSIC
 }
 
 private enum class FeatureIconKind {
@@ -182,7 +188,8 @@ private enum class FeatureIconKind {
     AUTOGG,
     THERMAL,
     OLED_AFK,
-    RECORD
+    RECORD,
+    MUSIC
 }
 
 class AerixClientOverlayView @JvmOverloads constructor(
@@ -197,6 +204,7 @@ class AerixClientOverlayView @JvmOverloads constructor(
 
     private var contentInstalled = false
     private var activeClientInstance: Instance? = null
+    private var imeBottomPx = 0
 
     private var bootOverlayVisible by mutableStateOf(true)
     private var activeModal by mutableStateOf(InGameClientModal.NONE)
@@ -253,6 +261,64 @@ class AerixClientOverlayView @JvmOverloads constructor(
         menuSubPage = ClientMenuSubPage.GRID
         AerixOverlayInput.noteOpened()
         activeModal = InGameClientModal.MODULES
+        syncModalFocusState(true)
+    }
+
+    fun onImeInsetsChanged(bottomPx: Int) {
+        val clamped = bottomPx.coerceAtLeast(0)
+        if (imeBottomPx == clamped && composeView.paddingBottom == clamped) return
+        imeBottomPx = clamped
+        if (visibility == VISIBLE && activeModal != InGameClientModal.NONE) {
+            composeView.setPadding(0, 0, 0, clamped)
+        } else if (composeView.paddingBottom != 0) {
+            composeView.setPadding(0, 0, 0, 0)
+        }
+    }
+
+    fun dismissKeyboardIfShown(): Boolean {
+        val rootInsets = ViewCompat.getRootWindowInsets(this)
+        val imeShown = imeBottomPx > 0 ||
+            (rootInsets != null && rootInsets.isVisible(WindowInsetsCompat.Type.ime()))
+        val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        if (imeShown) {
+            val token = findFocus()?.windowToken ?: windowToken
+            if (token != null) {
+                imm?.hideSoftInputFromWindow(token, 0)
+            }
+            imeBottomPx = 0
+            composeView.setPadding(0, 0, 0, 0)
+            return true
+        }
+        return false
+    }
+
+    private fun syncModalFocusState(modalOpen: Boolean) {
+        if (modalOpen) {
+            isClickable = true
+            isFocusable = true
+            isFocusableInTouchMode = true
+            descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
+            composeView.isFocusable = true
+            composeView.isFocusableInTouchMode = true
+            composeView.setPadding(0, 0, 0, imeBottomPx)
+            gameActivityOf(context)?.onClientModalVisibilityChanged(true)
+            post { composeView.requestFocus() }
+        } else {
+            val imm = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            val token = findFocus()?.windowToken ?: windowToken
+            if (token != null) {
+                imm?.hideSoftInputFromWindow(token, 0)
+            }
+            clearFocus()
+            imeBottomPx = 0
+            composeView.setPadding(0, 0, 0, 0)
+            composeView.isFocusable = false
+            composeView.isFocusableInTouchMode = false
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+            gameActivityOf(context)?.onClientModalVisibilityChanged(false)
+        }
     }
 
     fun onGlWindowReady() {
@@ -260,6 +326,16 @@ class AerixClientOverlayView @JvmOverloads constructor(
         postDelayed({
             bootOverlayVisible = false
         }, 700L)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        // Failsafe: never let bootOverlayVisible trap game/control/A-button touches indefinitely.
+        postDelayed({
+            if (bootOverlayVisible) {
+                bootOverlayVisible = false
+            }
+        }, 12_000L)
     }
 
     fun onHostDestroy() {
@@ -284,6 +360,7 @@ class AerixClientOverlayView @JvmOverloads constructor(
                 AerixClientInputBridge.setRightClickHold(false)
             }
             activeModal = InGameClientModal.NONE
+            syncModalFocusState(false)
             return true
         }
         return false
@@ -379,7 +456,12 @@ class AerixClientOverlayView @JvmOverloads constructor(
                         if (next != InGameClientModal.NONE) {
                             AerixOverlayInput.noteOpened()
                         }
+                        val wasOpen = activeModal != InGameClientModal.NONE
+                        val isOpen = next != InGameClientModal.NONE
                         activeModal = next
+                        if (wasOpen != isOpen) {
+                            syncModalFocusState(isOpen)
+                        }
                         syncGyroRegistration()
                     },
                     onSyncOptionsTxt = {
@@ -578,17 +660,19 @@ private fun AerixClientRootOverlay(
         var lastNativeFrames = -1L
         var lastSampleNanos = 0L
         val recentFpsWindow = ArrayDeque<Int>(20)
-        var slowTick = 0
+        var lastSlowSampleMs = 0L
+        var lastSysSampleMs = 0L
 
         while (true) {
             val nowMs = System.currentTimeMillis()
-            val combatTimerActive = AerixClientStore.hitmarkerEnabled || AerixClientStore.swordCooldownBarEnabled || AerixClientStore.speedrunTimerEnabled
+            val combatTimerActive = modal == InGameClientModal.NONE &&
+                (AerixClientStore.hitmarkerEnabled || AerixClientStore.swordCooldownBarEnabled || AerixClientStore.speedrunTimerEnabled)
             if (combatTimerActive) frameTickMs = nowMs
             if (AerixClientStore.cpsPillEnabled || AerixClientStore.keystrokesEnabled) AerixClientInputBridge.refreshCps(nowMs)
             if (AerixClientStore.matchStatsEnabled) sessionElapsedSec = (nowMs - startWall) / 1000L
 
-            slowTick++
-            if (slowTick % 10 == 0) {
+            if (nowMs - lastSlowSampleMs >= 1000L) {
+                lastSlowSampleMs = nowMs
                 val totalFrames = if (mcVersion != "26.3" && (AerixClientStore.perfPillEnabled || AerixClientStore.fpsHistoryEnabled || AerixClientStore.frameTimingEnabled || AerixClientStore.adaptiveDistanceEnabled || modal == InGameClientModal.OLED_AFK)) NativeFrameCounter.read() else -1L
                 val nowNanos = System.nanoTime()
                 if (totalFrames >= 0) {
@@ -597,7 +681,8 @@ private fun AerixClientRootOverlay(
                         val elapsedNs = nowNanos - lastSampleNanos
                         val instantFps = ((deltaFrames * 1_000_000_000.0) / elapsedNs).roundToInt().coerceAtLeast(0)
                         currentFps = instantFps
-                        if (AerixClientStore.fpsHistoryEnabled) fpsHistory = (fpsHistory + instantFps).takeLast(60) else fpsHistory = emptyList()
+                        if (AerixClientStore.fpsHistoryEnabled) fpsHistory = (fpsHistory + instantFps).takeLast(60)
+                        else if (fpsHistory.isNotEmpty()) fpsHistory = emptyList()
                         if (recentFpsWindow.size >= 20) recentFpsWindow.removeFirst()
                         recentFpsWindow.addLast(instantFps)
                         onePercentLowFps = recentFpsWindow.minOrNull() ?: instantFps
@@ -610,7 +695,8 @@ private fun AerixClientRootOverlay(
                     val gameFps = if (mcVersion == "26.3") telemetry?.fps else null
                     if (gameFps != null) {
                         currentFps = gameFps
-                        if (AerixClientStore.fpsHistoryEnabled) fpsHistory = (fpsHistory + gameFps).takeLast(60) else fpsHistory = emptyList()
+                        if (AerixClientStore.fpsHistoryEnabled) fpsHistory = (fpsHistory + gameFps).takeLast(60)
+                        else if (fpsHistory.isNotEmpty()) fpsHistory = emptyList()
                         if (recentFpsWindow.size >= 20) recentFpsWindow.removeFirst()
                         recentFpsWindow.addLast(gameFps)
                         onePercentLowFps = recentFpsWindow.minOrNull() ?: gameFps
@@ -621,31 +707,36 @@ private fun AerixClientRootOverlay(
                     frameTiming = FrameTimingStats.calculate(previousTiming, current)
                     previousTiming = current
                 }
-                AerixClientInputBridge.pollLatestLog(context)
+                val logChunk = withContext(Dispatchers.IO) { AerixClientInputBridge.readLatestLogChunk() }
+                if (logChunk != null) AerixClientInputBridge.applyLatestLogChunk(context, logChunk)
             }
 
-            if (slowTick % 50 == 1 && (AerixClientStore.perfPillEnabled || AerixClientStore.fpsHistoryEnabled || AerixClientStore.frameTimingEnabled || AerixClientStore.thermalGuardEnabled || modal == InGameClientModal.OLED_AFK)) {
-                runCatching {
-                    val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-                    if (am != null) {
-                        val mi = ActivityManager.MemoryInfo()
-                        am.getMemoryInfo(mi)
-                        usedRamMb = (android.os.Debug.getPss() / 1024L).toInt()
-                    }
-                    val bmIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-                    if (bmIntent != null) {
-                        val lvl = bmIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, 100)
-                        val scl = bmIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-                        batteryPct = ((lvl * 100f) / scl).roundToInt()
-                        val tenthsC = bmIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320)
-                        batteryTempC = tenthsC / 10f
-                    }
+            if (nowMs - lastSysSampleMs >= 5000L && (AerixClientStore.perfPillEnabled || AerixClientStore.fpsHistoryEnabled || AerixClientStore.frameTimingEnabled || AerixClientStore.thermalGuardEnabled || modal == InGameClientModal.OLED_AFK)) {
+                lastSysSampleMs = nowMs
+                val sysSample = withContext(Dispatchers.IO) {
+                    runCatching {
+                        val isLowRam = (context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.isLowRamDevice == true
+                        val ram = if (isLowRam) ((android.os.Debug.getNativeHeapAllocatedSize() + (Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory())) / (1024L * 1024L)).toInt() else (android.os.Debug.getPss() / 1024L).toInt()
+                        val bmIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                        val pct = if (bmIntent != null) {
+                            val lvl = bmIntent.getIntExtra(BatteryManager.EXTRA_LEVEL, 100)
+                            val scl = bmIntent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
+                            ((lvl * 100f) / scl).roundToInt()
+                        } else null
+                        val temp = if (bmIntent != null) bmIntent.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 320) / 10f else null
+                        Triple(ram, pct, temp)
+                    }.getOrNull()
+                }
+                if (sysSample != null) {
+                    usedRamMb = sysSample.first
+                    sysSample.second?.let { batteryPct = it }
+                    sysSample.third?.let { batteryTempC = it }
                 }
             }
-            val needsFastUpdates = AerixClientStore.perfPillEnabled || AerixClientStore.fpsHistoryEnabled || AerixClientStore.frameTimingEnabled || AerixClientStore.adaptiveDistanceEnabled || AerixClientStore.cpsPillEnabled ||
+            val needsFastUpdates = AerixClientStore.cpsPillEnabled ||
                 AerixClientStore.keystrokesEnabled || AerixClientStore.swordCooldownBarEnabled ||
                 AerixClientStore.hitmarkerEnabled || AerixClientStore.speedrunTimerEnabled
-            delay(if (needsFastUpdates) 100L else 500L)
+            delay(if (needsFastUpdates) 100L else 1000L)
         }
     }
 
@@ -769,15 +860,19 @@ private fun AerixClientRootOverlay(
 
         // Famous-Client Style Big Dark Gray & Crimson Red Rectangle Menu
         if (!bootVisible && modal == InGameClientModal.MODULES) {
+            val latestTelemetry by rememberUpdatedState(telemetry)
+            val closeModules = remember(onChangeModal) { { onChangeModal(InGameClientModal.NONE) } }
+            val openHudEditor = remember(onChangeModal) { { onChangeModal(InGameClientModal.HUD_EDITOR) } }
+            val openOledAfk = remember(onChangeModal) { { onChangeModal(InGameClientModal.OLED_AFK) } }
             FamousClientRectangleMenu(
                 subPage = subPage,
                 onChangeSubPage = onChangeSubPage,
-                onClose = { onChangeModal(InGameClientModal.NONE) },
-                onOpenHudEditor = { onChangeModal(InGameClientModal.HUD_EDITOR) },
-                onOpenOledAfk = { onChangeModal(InGameClientModal.OLED_AFK) },
+                onClose = closeModules,
+                onOpenHudEditor = openHudEditor,
+                onOpenOledAfk = openOledAfk,
                 onSyncOptionsTxt = onSyncOptionsTxt,
                 onSyncCape = onSyncCape,
-                telemetry = telemetry,
+                telemetryProvider = { latestTelemetry },
                 gameDir = gameDir,
                 worldSharingTarget = worldSharingTarget
             )
@@ -833,7 +928,7 @@ private fun FamousClientRectangleMenu(
     onOpenOledAfk: () -> Unit,
     onSyncOptionsTxt: () -> Unit,
     onSyncCape: () -> Unit,
-    telemetry: ClientTelemetrySnapshot?,
+    telemetryProvider: () -> ClientTelemetrySnapshot?,
     gameDir: File?,
     worldSharingTarget: net.kdt.pojavlaunch.aerix.bridge.GameDownloadTarget
 ) {
@@ -841,14 +936,19 @@ private fun FamousClientRectangleMenu(
     var choosingInviteRecipient by remember { mutableStateOf(false) }
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0x990A0B0E))
-            .pointerInput(Unit) {
-                detectTapGestures(onTap = { if (AerixOverlayInput.acceptTapDismiss()) onClose() })
-            },
+        modifier = Modifier.fillMaxSize(),
         contentAlignment = Alignment.Center
     ) {
+        // Sibling scrim behind the modal rectangle so touches/drags inside the card never bubble
+        // to the outside-dismiss detector.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x990A0B0E))
+                .pointerInput(Unit) {
+                    detectTapGestures(onTap = { if (AerixOverlayInput.acceptTapDismiss()) onClose() })
+                }
+        )
         val rectShape = RoundedCornerShape(14.dp)
 
         // Big Dark Gray & Crimson Red Client Rectangle
@@ -869,7 +969,11 @@ private fun FamousClientRectangleMenu(
                 .background(LiquidCrystalPalette.DarkPanel, rectShape)
                 .border(1.6.dp, LiquidCrystalPalette.CrimsonPrimary, rectShape)
                 .pointerInput(Unit) {
-                    detectTapGestures(onTap = { /* consume inside rectangle */ })
+                    awaitPointerEventScope {
+                        while (true) {
+                            awaitPointerEvent()
+                        }
+                    }
                 }
         ) {
             // Top Bar of the Big Rectangle
@@ -930,6 +1034,7 @@ private fun FamousClientRectangleMenu(
                             ClientMenuSubPage.GALLERY -> "AERIX CLIENT  ·  SCREENSHOTS"
                             ClientMenuSubPage.WORLD_SHARING -> "AERIX CLIENT  ·  WORLD SHARING"
                             ClientMenuSubPage.SOCIALS -> "AERIX CLIENT  ·  CHATS"
+                            ClientMenuSubPage.MUSIC -> "AERIX CLIENT  ·  MUSIC"
                         },
                         color = Color.White,
                         fontSize = 15.sp,
@@ -1014,6 +1119,7 @@ private fun FamousClientRectangleMenu(
                         onOpenGallery = { onChangeSubPage(ClientMenuSubPage.GALLERY) },
                         onOpenWorldSharing = { onChangeSubPage(ClientMenuSubPage.WORLD_SHARING) },
                         onOpenSocials = { choosingInviteRecipient = false; onChangeSubPage(ClientMenuSubPage.SOCIALS) },
+                        onOpenMusic = { onChangeSubPage(ClientMenuSubPage.MUSIC) },
                         onOpenRecorder = {
                             var candidate: Context? = context
                             while (candidate is ContextWrapper && candidate !is net.kdt.pojavlaunch.game.GameActivity) candidate = candidate.baseContext
@@ -1022,8 +1128,7 @@ private fun FamousClientRectangleMenu(
                                 Toast.makeText(context, "Screen recorder unavailable", Toast.LENGTH_SHORT).show()
                             } else {
                                 onClose()
-                                // Prepare on the controller (permission, codec list, the "already
-                                // recording" case), which then opens the panel this overlay draws.
+                                // Open the controller's in-activity Compose recorder panel.
                                 game.openAerixScreenRecorder()
                             }
                         },
@@ -1035,7 +1140,7 @@ private fun FamousClientRectangleMenu(
                     ClientMenuSubPage.PERFORMANCE -> ClientPerformancePage(gameDir, onClose)
                     ClientMenuSubPage.UTILITY -> ClientUtilityPage(onClose)
                     ClientMenuSubPage.INFORMATION -> ClientInformationPage()
-                    ClientMenuSubPage.WAYPOINTS -> ClientWaypointsPage(telemetry)
+                    ClientMenuSubPage.WAYPOINTS -> ClientWaypointsPage(telemetryProvider())
                     ClientMenuSubPage.VISUALS -> ClientVisualPage(gameDir)
                     ClientMenuSubPage.GAME_OPTIONS -> ClientGameOptionsPage()
                     ClientMenuSubPage.CHAT_SHORTCUTS -> ClientChatShortcutsPage(onClose)
@@ -1055,6 +1160,9 @@ private fun FamousClientRectangleMenu(
                         accent = LiquidCrystalPalette.CrimsonPrimary,
                         onBack = { onChangeSubPage(ClientMenuSubPage.GRID) },
                         chooseInviteRecipient = choosingInviteRecipient
+                    )
+                    ClientMenuSubPage.MUSIC -> net.kdt.pojavlaunch.aerix.music.InGameMusicPanel(
+                        accent = LiquidCrystalPalette.CrimsonPrimary
                     )
                 }
             }
@@ -1091,11 +1199,18 @@ private fun ClientSquaresGridPage(
     onOpenGallery: () -> Unit,
     onOpenWorldSharing: () -> Unit,
     onOpenSocials: () -> Unit,
+    onOpenMusic: () -> Unit,
     onOpenRecorder: () -> Unit,
     onOpenOledAfk: () -> Unit,
     onSyncOptionsTxt: () -> Unit
 ) {
     val modules = listOf(
+        ClientSquareModule("music", "Music", FeatureIconKind.MUSIC,
+            { net.kdt.pojavlaunch.aerix.music.AerixMusicController.playbackState.isPlaying },
+            {
+                net.kdt.pojavlaunch.aerix.music.AerixMusicController.playbackState.currentTrack?.title
+                    ?.take(12) ?: "MUSIC ›"
+            }, onOpenMusic),
         ClientSquareModule("screen_recorder", "Screen Recorder", FeatureIconKind.RECORD,
             { net.kdt.pojavlaunch.recording.RecordingState.isActive() },
             { if (net.kdt.pojavlaunch.recording.RecordingState.isActive()) "RECORDING" else "OPEN ›" }, onOpenRecorder),
@@ -1674,6 +1789,12 @@ private fun DrawScope.drawFeatureSymbol(kind: FeatureIconKind, color: Color) {
         FeatureIconKind.OLED_AFK -> {
             drawCircle(color, radius = 7.5.dp.toPx(), center = Offset(cx, cy), style = Stroke(width = sw * 0.9f))
             drawCircle(color, radius = 3.dp.toPx(), center = Offset(cx + 2.dp.toPx(), cy - 2.dp.toPx()))
+        }
+        FeatureIconKind.MUSIC -> {
+            val stemX = cx + 2.dp.toPx()
+            drawCircle(color, radius = 3.6.dp.toPx(), center = Offset(cx - 2.dp.toPx(), cy + 5.dp.toPx()))
+            drawLine(color, Offset(stemX, cy + 5.dp.toPx()), Offset(stemX, cy - 7.dp.toPx()), sw)
+            drawLine(color, Offset(stemX, cy - 7.dp.toPx()), Offset(stemX + 5.dp.toPx(), cy - 4.dp.toPx()), sw)
         }
     }
 }
