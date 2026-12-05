@@ -315,6 +315,7 @@ object AerixGameBooster {
      * Pins the calling thread to the big cores via pojavexec's affinity set. Threads the game
      * spawns afterwards inherit the mask. Also armed at launch by the bigCoreAffinity preference.
      */
+    @JvmStatic
     fun pinBigCores(): Boolean {
         return runCatching {
             System.loadLibrary("pojavexec")

@@ -680,13 +680,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         startAdaptiveResolution();
     }
 
-    @Override
-    protected void onStop() {
-        net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.setGameActive(false);
-        stopAdaptiveResolution();
-        super.onStop();
-    }
-
     /**
      * Dynamic resolution against the FPS target: every two seconds the stepper asks what the
      * frame rate did and nudges the launcher's resolution scale - the same live re-layout the
@@ -727,6 +720,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     protected void onStop() {
+        net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.setGameActive(false);
+        stopAdaptiveResolution();
         if (mRecorder != null) mRecorder.onGameStopped();
         PLATFORM.setVisible(false);
         net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameStopped(this);
