@@ -7,9 +7,20 @@ name: Release CI
 # A marked push has to touch this file to be seen at all, so each release cuts a
 # one line note here recording what it shipped.
 #
-# RELEASE_MARK=2.5.0
+# RELEASE_MARK=2.5.1
 #
-# Last cut: v2.5.0 - adds the revamped Music's & zero-lag in-game Music player (with artwork swap
+# Last cut: v2.5.1 - fixes the four most-reported 26.3 problems: the MobileGlues and Emesis
+# renderers failing on 26.3 (the launcher now states the resolved game version to version-reading
+# renderer cores instead of a loader-shaped profile id like fabric-loader-0.19.5-26.3), the
+# built-in FPS counter going dead on 26.3 (its telemetry source now follows the switch that shows
+# the readout, and a frame counter that cannot see 26.3's presentation falls back to the game's
+# own FPS), the "Ignore notch" setting doing nothing (the cutout mode now reaches the window and
+# draws over the front camera, and the switch is honored instead of hardcoded), and offline
+# account skins showing as the default Alex skin on 26.x (the skin server now answers the
+# authlib-injector's URL-passthrough profile shape); double-signed permanently so 2.5.0, 2.4.7,
+# 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+#
+# Previous cut: v2.5.0 - adds the revamped Music's & zero-lag in-game Music player (with artwork swap
 # fix and slim left-aligned pagination), automatic ARM64 Flashback Fabric mod compatibility,
 # TextureView + 720p30 Baseline intro splash fallback for low-end devices, and LTW modded renderer
 # hardening; double-signed permanently so 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
@@ -216,7 +227,7 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_250_smoke.py
+          python3 tests/release_251_smoke.py
           python3 tests/recorder_panel_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
