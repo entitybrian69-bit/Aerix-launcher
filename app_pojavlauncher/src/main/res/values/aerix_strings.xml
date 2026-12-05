@@ -49,6 +49,25 @@
     <string name="aerix_ingame_menu_downloads">In-Game Downloads</string>
     <string name="aerix_ingame_menu_close">Close the menu</string>
     <string name="aerix_ingame_menu_no_account">No account</string>
+    <string name="aerix_ingame_menu_booster">Integrated Game Booster</string>
+
+    <!-- In game booster deck -->
+    <string name="aerix_booster_title">Game Booster</string>
+    <string name="aerix_booster_subtitle">Aerix performance deck</string>
+    <string name="aerix_booster_boost">BOOST</string>
+    <string name="aerix_booster_boosting">BOOSTING</string>
+    <string name="aerix_booster_standing_by">Standing by</string>
+    <string name="aerix_booster_cpu">CPU Boost</string>
+    <string name="aerix_booster_gpu">GPU Boost</string>
+    <string name="aerix_booster_ram">RAM Cleaner</string>
+    <string name="aerix_booster_fan">Cooling Fan</string>
+    <string name="aerix_booster_touch">Touch Sensitivity</string>
+    <string name="aerix_booster_touch_value">+%1$d%%</string>
+    <string name="aerix_booster_on">ON</string>
+    <string name="aerix_booster_off">OFF</string>
+    <string name="aerix_booster_graph_fps">FPS</string>
+    <string name="aerix_booster_graph_temp">TEMP</string>
+    <string name="aerix_booster_free_memory">%1$d MB free</string>
 
     <!-- In game downloader -->
     <string name="aerix_ingame_download_title">In-Game Downloads</string>

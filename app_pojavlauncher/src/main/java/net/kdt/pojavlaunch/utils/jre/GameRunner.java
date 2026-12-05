@@ -503,6 +503,12 @@ public class GameRunner {
 
         try {
             LaunchDiagnostics.mark(activity, "Starting Java VM (" + runtime.name + ", " + launchMemoryMb + " MB)");
+            // Big-core scheduling: pin the game's main thread - and every thread it spawns - to
+            // the big cores when the player asked for it. The same pin the in-game booster's
+            // CPU Boost switch throws through pojavexec's affinity set.
+            if (net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_BIG_CORE_AFFINITY) {
+                net.kdt.pojavlaunch.aerix.booster.AerixGameBooster.pinBigCores();
+            }
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs, launchMemoryMb);
         }catch (VMLoadException e) {
