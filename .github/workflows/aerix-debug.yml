@@ -90,6 +90,7 @@ jobs:
           python3 tests/renderer_version_signal_smoke.py
           python3 tests/skinserver_263_smoke.py
           python3 tests/game_booster_smoke.py
+          python3 tests/perf_menu_smoke.py
           python3 tests/mouse_cursor_recording_smoke.py
           python3 tests/authlib_263_smoke.py
           python3 tests/font_styles_smoke.py
@@ -120,7 +121,7 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_251_smoke.py
+          python3 tests/release_260_smoke.py
           python3 tests/storage_directory_creation_smoke.py
           python3 tests/intro_splash_smoke.py
           python3 tests/flashback_compat_smoke.py

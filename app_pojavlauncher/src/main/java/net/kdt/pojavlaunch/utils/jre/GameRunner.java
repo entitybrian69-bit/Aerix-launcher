@@ -509,6 +509,10 @@ public class GameRunner {
             if (net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_BIG_CORE_AFFINITY) {
                 net.kdt.pojavlaunch.aerix.booster.AerixGameBooster.pinBigCores();
             }
+            // Performance tuner: declare the game mode to the OS, shedule thermal degradation on
+            // hot devices, and warm shader caches into the page cache before the first frame.
+            net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.rememberContext(activity);
+            net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.applyAtLaunch(activity, instance.getGameDirectory());
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs, launchMemoryMb);
         }catch (VMLoadException e) {

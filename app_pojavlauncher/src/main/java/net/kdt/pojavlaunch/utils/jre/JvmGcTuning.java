@@ -19,6 +19,18 @@ public final class JvmGcTuning {
         addIfUnset(args, "-XX:+PerfDisableSharedMem");
         if (!allowG1Gc || hasExplicitGcArg(args)) return;
 
+        // GC tiering: the performance tuner's tier (Turbo = low-pause, Battery = throughput)
+        // picks the preset; "auto" keeps the memory-based defaults below.
+        int tier = net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.gcModeInt();
+        if (tier == 1) {
+            for (String flag : pauseTunedArgs(memoryMb)) addIfUnset(args, flag);
+            return;
+        }
+        if (tier == 2) {
+            for (String flag : throughputArgs(memoryMb)) addIfUnset(args, flag);
+            return;
+        }
+
         String regionSize = memoryMb >= 1024 ? "8M" : "4M";
         boolean lowMemHeap = memoryMb <= 1280;
         String[] g1Defaults = lowMemHeap ? new String[] {
@@ -61,6 +73,55 @@ public final class JvmGcTuning {
         for (String flag : g1Defaults) {
             addIfUnset(args, flag);
         }
+    }
+
+    /** Turbo tier: a 30 ms pause budget and early concurrent marking, so nothing hitches a fight. */
+    private static String[] pauseTunedArgs(int memoryMb) {
+        String regionSize = memoryMb >= 1024 ? "8M" : "4M";
+        return new String[] {
+                "-XX:+UseG1GC",
+                "-XX:+ParallelRefProcEnabled",
+                "-XX:MaxGCPauseMillis=30",
+                "-XX:+UnlockExperimentalVMOptions",
+                "-XX:+DisableExplicitGC",
+                "-XX:ConcGCThreads=2",
+                "-XX:G1NewSizePercent=15",
+                "-XX:G1MaxNewSizePercent=35",
+                "-XX:G1HeapRegionSize=" + regionSize,
+                "-XX:G1ReservePercent=15",
+                "-XX:G1HeapWastePercent=5",
+                "-XX:G1MixedGCCountTarget=4",
+                "-XX:InitiatingHeapOccupancyPercent=25",
+                "-XX:G1MixedGCLiveThresholdPercent=90",
+                "-XX:G1RSetUpdatingPauseTimePercent=5",
+                "-XX:SurvivorRatio=32",
+                "-XX:MaxTenuringThreshold=1"
+        };
+    }
+
+    /** Battery tier: bigger young generation and fewer collections, CPU is what costs the battery. */
+    private static String[] throughputArgs(int memoryMb) {
+        String regionSize = memoryMb >= 1024 ? "16M" : "8M";
+        return new String[] {
+                "-XX:+UseG1GC",
+                "-XX:+ParallelRefProcEnabled",
+                "-XX:MaxGCPauseMillis=200",
+                "-XX:+UnlockExperimentalVMOptions",
+                "-XX:+DisableExplicitGC",
+                "-XX:ConcGCThreads=1",
+                "-XX:ParallelGCThreads=2",
+                "-XX:G1NewSizePercent=25",
+                "-XX:G1MaxNewSizePercent=50",
+                "-XX:G1HeapRegionSize=" + regionSize,
+                "-XX:G1ReservePercent=10",
+                "-XX:G1HeapWastePercent=10",
+                "-XX:G1MixedGCCountTarget=6",
+                "-XX:InitiatingHeapOccupancyPercent=45",
+                "-XX:G1MixedGCLiveThresholdPercent=80",
+                "-XX:G1RSetUpdatingPauseTimePercent=10",
+                "-XX:SurvivorRatio=16",
+                "-XX:MaxTenuringThreshold=2"
+        };
     }
 
     public static boolean hasExplicitGcArg(List<String> args) {

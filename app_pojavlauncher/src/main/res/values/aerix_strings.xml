@@ -65,8 +65,9 @@
     <string name="aerix_booster_touch_value">+%1$d%%</string>
     <string name="aerix_booster_on">ON</string>
     <string name="aerix_booster_off">OFF</string>
-    <string name="aerix_booster_graph_fps">FPS</string>
-    <string name="aerix_booster_graph_temp">TEMP</string>
+  <string name="aerix_booster_graph_fps">FPS</string>
+  <string name="aerix_booster_graph_temp">TEMP</string>
+  <string name="aerix_booster_graph_frametime">FRAME TIME</string>
     <string name="aerix_booster_free_memory">%1$d MB free</string>
 
     <!-- In game downloader -->

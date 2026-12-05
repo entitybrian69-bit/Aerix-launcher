@@ -33,6 +33,7 @@ object AerixNav {
     const val TAB_STYLES = "styles"
     const val TAB_RENDERER = "renderer"
     const val TAB_GAME = "game"
+    const val TAB_PERFORMANCE = "performance"
     const val TAB_JAVA = "java"
     const val TAB_WALLPAPERS = "wallpapers"
     const val TAB_LAUNCHER = "launcher"

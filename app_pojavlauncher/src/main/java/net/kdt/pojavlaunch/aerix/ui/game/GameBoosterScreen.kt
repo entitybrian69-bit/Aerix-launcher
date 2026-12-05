@@ -183,6 +183,10 @@ fun GameBoosterScreen(accent: Color, onBack: () -> Unit) {
                 entered = entered,
                 modifier = Modifier.weight(1f)
             )
+            FrameTimeGraph(
+                entered = entered,
+                modifier = Modifier.weight(1f)
+            )
             BoostButton(
                 burst = burst,
                 onBoost = { burstToken++; AerixGameBooster.boostNow(context) },
@@ -629,6 +633,86 @@ private fun MiniGraph(
                 if (started) {
                     drawPath(path, color = color.copy(alpha = 0.85f), style = Stroke(width = 3.5f, cap = StrokeCap.Round))
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The frame-time histogram from the native counter: how many frames landed in each millisecond
+ * bucket this session. The dashed line is the 60 fps budget - everything left of it is smooth.
+ */
+@Composable
+private fun FrameTimeGraph(
+    entered: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val histogram = remember(AerixGameBooster.tick) {
+        net.kdt.pojavlaunch.game.NativeFrameCounter.timingHistogram()
+    }
+    LaunchedEffect(Unit) {
+        net.kdt.pojavlaunch.game.NativeFrameCounter.setTimingEnabled(true)
+        onDispose { net.kdt.pojavlaunch.game.NativeFrameCounter.setTimingEnabled(false) }
+    }
+    val total = histogram?.sum() ?: 0L
+    val smooth = if (total > 0 && histogram != null) {
+        ((0..16).sumOf { i -> if (i < histogram.size) histogram[i] else 0L }) * 100 / total
+    } else -1L
+    val shape = RoundedCornerShape(AerixRadii.control)
+    AnimatedVisibility(
+        visible = entered,
+        enter = fadeIn(tween(360, delayMillis = 300)) + slideInVertically(tween(420, delayMillis = 300)) { it / 8 },
+        modifier = modifier
+    ) {
+        Column(
+            modifier = Modifier
+                .height(84.dp)
+                .clip(shape)
+                .background(BoosterCard)
+                .border(1.dp, BoosterCardEdge, shape)
+                .padding(horizontal = AerixSpacing.sm, vertical = 6.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(R.string.aerix_booster_graph_frametime),
+                    color = BoosterCyan,
+                    fontSize = 9.5.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = if (smooth < 0) "--" else "$smooth% ≤16ms",
+                    color = if (smooth >= 90) AerixSurface.textPrimary else BoosterGold,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val h = histogram ?: return@Canvas
+                if (h.size < 3) return@Canvas
+                val shown = minOf(60, h.size - 1)
+                val maxCount = (1..shown).maxOf { h[it].toFloat() }.coerceAtLeast(1f)
+                val barWidth = this.size.width / shown
+                for (i in 1..shown) {
+                    val frac = h[i].toFloat() / maxCount
+                    val barH = frac * this.size.height * 0.92f
+                    val x = (i - 1) * barWidth
+                    drawRect(
+                        color = if (i <= 16) BoosterCyan.copy(alpha = 0.75f)
+                            else if (i <= 33) BoosterGold.copy(alpha = 0.55f)
+                            else BoosterGold.copy(alpha = 0.25f),
+                        topLeft = androidx.compose.ui.geometry.Offset(x + barWidth * 0.15f, this.size.height - barH),
+                        size = androidx.compose.ui.geometry.Size(barWidth * 0.7f, barH)
+                    )
+                }
+                val x16 = 16f / shown * this.size.width
+                drawLine(
+                    color = BoosterCyan.copy(alpha = 0.35f),
+                    start = androidx.compose.ui.geometry.Offset(x16, 0f),
+                    end = androidx.compose.ui.geometry.Offset(x16, this.size.height),
+                    strokeWidth = 2f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
+                )
             }
         }
     }

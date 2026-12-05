@@ -7,9 +7,20 @@ name: Release CI
 # A marked push has to touch this file to be seen at all, so each release cuts a
 # one line note here recording what it shipped.
 #
-# RELEASE_MARK=2.5.1
+# RELEASE_MARK=2.6.0
 #
-# Last cut: v2.5.1 - fixes the four most-reported 26.3 problems: the MobileGlues and Emesis
+# Last cut: v2.6.0 - adds the Integrated Game Booster deck in the in-game menu (live performance
+# ring, Eco/Balanced/Performance/Turbo presets, real CPU pin / GPU clocks / RAM sweep / thermal
+# guard / live touch sensitivity switches, FPS, temperature and frame-time graphs, and a BOOST
+# action that pushes everything at once) and the Performance settings tab (Battery/Performance/
+# Turbo profiles that move the game's own presets, sustained GPU clocks, big-core scheduling and
+# the JVM GC tier together; device-tier auto presets; Android game-mode requests; dynamic
+# resolution against an FPS target; thermal degradation; shader-cache warmup; the curated
+# performance mod pack - FerriteCore, ModernFix, Cull Leaves, More Culling, Krypton,
+# MemoryLeakFix, Noisium; and installs pausing while playing); double-signed permanently so
+# 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+#
+# Previous cut: v2.5.1 - fixes the four most-reported 26.3 problems: the MobileGlues and Emesis
 # renderers failing on 26.3 (the launcher now states the resolved game version to version-reading
 # renderer cores instead of a loader-shaped profile id like fabric-loader-0.19.5-26.3), the
 # built-in FPS counter going dead on 26.3 (its telemetry source now follows the switch that shows
@@ -227,7 +238,7 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_251_smoke.py
+          python3 tests/release_260_smoke.py
           python3 tests/recorder_panel_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py

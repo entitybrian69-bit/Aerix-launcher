@@ -226,6 +226,11 @@ object AerixInstallQueue {
         }
         scope.launch {
             while (true) {
+                // Paused work waits at the gate, never mid-task: while the game is on screen the
+                // launcher's installs stand aside so downloads do not steal the game's CPU and IO.
+                while (net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.backgroundPaused()) {
+                    kotlinx.coroutines.delay(2_000L)
+                }
                 val next = synchronized(lock) {
                     val head = pending.removeFirstOrNull()
                     if (head == null) working = false
