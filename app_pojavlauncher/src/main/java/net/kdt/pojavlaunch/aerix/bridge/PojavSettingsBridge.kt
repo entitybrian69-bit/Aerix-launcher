@@ -142,6 +142,11 @@ object PojavSettingsBridge {
         if (value && key == "use_system_angle") editor.putBoolean("use_angle", false)
         editor.apply()
         commit(context)
+        if (key == "ignoreNotch" && context is net.kdt.pojavlaunch.BaseActivity) {
+            // Apply the cutout policy to the window right away: a toggle that only takes effect
+            // after the next launch reads as "the Ignore notch switch does nothing".
+            Tools.setInsetsMode(context, context.setFullscreen(), LauncherPreferences.PREF_IGNORE_NOTCH)
+        }
     }
 
     fun writeInt(context: Context, key: String, value: Int) {

@@ -962,13 +962,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     /**
-     * The game window is always edge-to-edge. Reserving the cutout produced a black strip next to the
-     * rotated game - the launcher's own window already ignores it for exactly this reason - so the
-     * player no longer has to find the setting to make it go away.
+     * Edge-to-edge by default (the pref defaults to true): reserving the cutout produced a black
+     * strip next to the rotated game. But the "Ignore notch" switch stays the player's call - when
+     * they turn it OFF the game must respect the cutout again, and when they turn it ON the game
+     * must extend under it. A hardcoded answer here is what made the setting look dead in game.
      */
     @Override
     protected boolean shouldIgnoreNotch() {
-        return true;
+        return LauncherPreferences.PREF_IGNORE_NOTCH;
     }
 
     public void openAerixQuickSettings() { openQuickSettings(); }

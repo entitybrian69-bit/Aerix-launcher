@@ -96,6 +96,23 @@ public class FpsView extends View {
             } else {
                 // The counter exists but has not advanced since the last poll: the game is not
                 // presenting frames (paused, backgrounded, or a renderer the hook cannot see).
+                // On 26.3 the game presents through a path the GLFW swap hook never sees
+                // (SDL or swapchain presentation), so the native counter sits at zero forever
+                // while the game is running fine. Ask the game's own telemetry before declaring
+                // the counter stalled - a stuck hook must not read as "the FPS counter is broken".
+                Integer modFps = net.kdt.pojavlaunch.aerix.client.ClientFpsProbe.read();
+                if (modFps != null) {
+                    frameSource = "client mod";
+                    float hz = net.kdt.pojavlaunch.utils.DisplayRefreshMode.activeRefreshHz(getContext());
+                    int value = modFps;
+                    updateText(getContext().getString(hz > 0f
+                            && net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_MAX_REFRESH_RATE
+                            ? R.string.fps_overlay_value_hz : R.string.fps_overlay_value,
+                            value, value, Math.round(hz)));
+                    stalledSamples = 0;
+                    postDelayed(this, UPDATE_INTERVAL_MS);
+                    return;
+                }
                 // Say so instead of leaving the pill on the initial "-- FPS".
                 if (++stalledSamples == 4) {
                     updateText(getContext().getString(R.string.fps_overlay_stalled));

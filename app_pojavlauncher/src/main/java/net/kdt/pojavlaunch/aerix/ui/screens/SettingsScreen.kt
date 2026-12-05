@@ -35,7 +35,6 @@ package net.kdt.pojavlaunch.aerix.ui.screens
 
 import net.kdt.pojavlaunch.BuildConfig
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -1109,8 +1108,10 @@ private fun LauncherTabContent(activity: FragmentActivity) {
                     checked = AerixPreferences.fullScreen,
                     onCheckedChange = { value ->
                         AerixPreferences.saveFullScreen(value)
-                        val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-                        Tools.setInsetsMode(activity, value, portrait)
+                        // The third argument is the notch policy, not the orientation: the window
+                        // must follow the "Ignore notch" switch (screen rotation is irrelevant
+                        // here - a landscape long-edge cutout is exactly what the switch exists for).
+                        Tools.setInsetsMode(activity, value, net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_IGNORE_NOTCH)
                     }
                 )
             }

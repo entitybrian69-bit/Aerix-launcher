@@ -529,7 +529,13 @@ private fun AerixClientRootOverlay(
 
     var telemetry by remember { mutableStateOf<ClientTelemetrySnapshot?>(null) }
     var wallClock by remember { mutableStateOf("") }
-    val needsTelemetry = (mcVersion == "26.3" && (AerixClientStore.perfPillEnabled || net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_SHOW_FPS || AerixClientStore.fpsHistoryEnabled || AerixClientStore.adaptiveDistanceEnabled || modal == InGameClientModal.OLED_AFK)) || AerixClientStore.coordsHudEnabled || AerixClientStore.armorHudEnabled ||
+    // On 26.3 the frame counter cannot see the game's swaps, so every FPS readout - the launcher's
+    // built-in pill and the overlay's own - is fed from the game's telemetry instead. Both switches
+    // that can show a readout have to feed this gate: `show_fps` for the launcher preference and
+    // `fpsOverlayEnabled`, which is what actually shows the pill on an Aerix Client instance (see
+    // GameActivity.updateFpsViewVisibility). Missing the overlay switch here left the pill visible
+    // with no telemetry ever written - "the built-in FPS counter does not work in 26.3".
+    val needsTelemetry = (mcVersion == "26.3" && (AerixClientStore.perfPillEnabled || net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_SHOW_FPS || AerixClientStore.fpsOverlayEnabled || AerixClientStore.fpsHistoryEnabled || AerixClientStore.adaptiveDistanceEnabled || modal == InGameClientModal.OLED_AFK)) || AerixClientStore.coordsHudEnabled || AerixClientStore.armorHudEnabled ||
         AerixClientStore.effectsHudEnabled || AerixClientStore.worldTimeHudEnabled ||
         AerixClientStore.serverHudEnabled || AerixClientStore.pingHudEnabled || AerixClientStore.lightHudEnabled || AerixClientStore.biomeHudEnabled ||
         AerixClientStore.compassEnabled || AerixClientStore.waypointHudEnabled || AerixClientStore.deathWaypointEnabled || AerixClientStore.healthHudEnabled || AerixClientStore.selectedSlotHudEnabled || AerixClientStore.hotbarSwipeEnabled || AerixClientStore.adaptiveDistanceEnabled || ClientAdaptiveBridge.recovering ||

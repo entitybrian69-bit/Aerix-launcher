@@ -86,6 +86,9 @@ jobs:
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
           python3 tests/complaint_fixes_smoke.py
+          python3 tests/fps_263_smoke.py
+          python3 tests/renderer_version_signal_smoke.py
+          python3 tests/skinserver_263_smoke.py
           python3 tests/mouse_cursor_recording_smoke.py
           python3 tests/authlib_263_smoke.py
           python3 tests/font_styles_smoke.py
