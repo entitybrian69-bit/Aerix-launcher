@@ -301,7 +301,7 @@ private fun FpsGauge(compact: Boolean) {
         0.55f, 1f, infiniteRepeatable(tween(1400), RepeatMode.Reverse), label = "glow"
     )
     val rotation by pulse.animateFloat(
-        0f, 360f, infiniteRepeatable(tween(9000), LinearEasing), label = "rot"
+        0f, 360f, infiniteRepeatable(tween(9000), RepeatMode.Restart), label = "rot"
     )
     val progress by animateFloatAsState(
         targetValue = (fps / 240f).coerceIn(0.02f, 1f),
@@ -655,7 +655,7 @@ private fun FrameTimeGraph(
     val histogram = remember(AerixGameBooster.tick) {
         net.kdt.pojavlaunch.game.NativeFrameCounter.timingHistogram()
     }
-    LaunchedEffect(Unit) {
+    androidx.compose.runtime.DisposableEffect(Unit) {
         net.kdt.pojavlaunch.game.NativeFrameCounter.setTimingEnabled(true)
         onDispose { net.kdt.pojavlaunch.game.NativeFrameCounter.setTimingEnabled(false) }
     }

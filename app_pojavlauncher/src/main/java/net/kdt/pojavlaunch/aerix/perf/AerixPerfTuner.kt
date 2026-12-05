@@ -282,7 +282,11 @@ object AerixPerfTuner {
             runCatching {
                 managerClass
                     .getMethod("setGameMode", android.content.ComponentName::class.java, Int::class.javaPrimitiveType)
-                    .invoke(manager, android.content.ComponentName(context), 2)
+                    .invoke(
+                        manager,
+                        android.content.ComponentName(context.packageName, "net.kdt.pojavlaunch.game.GameActivity"),
+                        2
+                    )
             }.recoverCatching {
                 managerClass.getMethod("setGameMode", Int::class.javaPrimitiveType).invoke(manager, 2)
             }

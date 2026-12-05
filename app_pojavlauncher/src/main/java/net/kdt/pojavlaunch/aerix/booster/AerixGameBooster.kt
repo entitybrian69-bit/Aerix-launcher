@@ -287,7 +287,11 @@ object AerixGameBooster {
             runCatching {
                 managerClass
                     .getMethod("setGameMode", android.content.ComponentName::class.java, Int::class.javaPrimitiveType)
-                    .invoke(manager, android.content.ComponentName(context), gameMode)
+                    .invoke(
+                        manager,
+                        android.content.ComponentName(context.packageName, "net.kdt.pojavlaunch.game.GameActivity"),
+                        gameMode
+                    )
             }.recoverCatching {
                 managerClass.getMethod("setGameMode", Int::class.javaPrimitiveType).invoke(manager, gameMode)
             }
