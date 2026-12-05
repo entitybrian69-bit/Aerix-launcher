@@ -18,7 +18,8 @@ name: Release CI
 # resolution against an FPS target; thermal degradation; shader-cache warmup; the curated
 # performance mod pack - FerriteCore, ModernFix, Cull Leaves, More Culling, Krypton,
 # MemoryLeakFix, Noisium; and installs pausing while playing); double-signed permanently so
-# 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+# 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place. Compile-verified
+# against CI annotations before this cut.
 #
 # Previous cut: v2.5.1 - fixes the four most-reported 26.3 problems: the MobileGlues and Emesis
 # renderers failing on 26.3 (the launcher now states the resolved game version to version-reading
