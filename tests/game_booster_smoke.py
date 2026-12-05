@@ -52,9 +52,10 @@ for icon in ('aerix_ic_eco_leaf.xml', 'aerix_ic_balance.xml', 'aerix_ic_flame.xm
     assert (RES / 'drawable' / icon).is_file(), 'missing deck icon ' + icon
 
 # ── 3. Every switch reaches something real ───────────────────────────────────────────────────
-# Game Mode API (Android 13+), best-effort and version-guarded.
-assert 'android.app.GameManager' in booster and 'setGameMode(' in booster
-assert 'setGameState(' in booster and 'Build.VERSION_CODES.TIRAMISU' in booster
+# Game Mode API (Android 13+), best-effort and version-guarded; reached reflectively so
+# every stub surface compiles it.
+assert 'Class.forName("android.app.GameManager")' in booster and '"setGameMode"' in booster
+assert '"setGameState"' in booster and 'Build.VERSION_CODES.TIRAMISU' in booster
 assert 'runCatching' in booster, 'a device that refuses a boost is not an error, just a smaller boost'
 # Sustained GPU clocks, live on the game window.
 assert 'setSustainedPerformanceMode' in booster

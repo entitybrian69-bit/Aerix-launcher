@@ -13,6 +13,13 @@ import java.util.List;
 public final class JvmGcTuning {
     private JvmGcTuning() { }
 
+    /**
+     * GC tier chosen by the performance tuner before launch: 0 = auto by memory size,
+     * 1 = low-pause (Turbo), 2 = throughput (Battery). It is a field, not a dependency: this
+     * class is compiled on its own by its smoke test.
+     */
+    public static volatile int sGcTier = 0;
+
     public static void appendDefaultGcArgs(List<String> args, int memoryMb, boolean allowG1Gc) {
         if (args == null) return;
         // Avoid /tmp/hsperfdata_* mmap writes on safepoints and GC cycles across all HotSpot VMs.
@@ -21,7 +28,7 @@ public final class JvmGcTuning {
 
         // GC tiering: the performance tuner's tier (Turbo = low-pause, Battery = throughput)
         // picks the preset; "auto" keeps the memory-based defaults below.
-        int tier = net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.gcModeInt();
+        int tier = sGcTier;
         if (tier == 1) {
             for (String flag : pauseTunedArgs(memoryMb)) addIfUnset(args, flag);
             return;

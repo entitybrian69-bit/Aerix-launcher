@@ -11,7 +11,6 @@ package net.kdt.pojavlaunch.aerix.ui.game
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -110,13 +109,19 @@ fun GameBoosterScreen(accent: Color, onBack: () -> Unit) {
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { entered = true }
 
-    // The burst the BOOST button fires: an expanding energy ring drawn over the button.
+    // The burst the BOOST button fires: an expanding energy ring drawn over the button. A
+    // hand-rolled 700 ms ramp on the frame clock - the ring must follow real frames anyway.
     var burst by remember { mutableFloatStateOf(0f) }
     var burstToken by remember { mutableIntStateOf(0) }
     LaunchedEffect(burstToken) {
         if (burstToken == 0) return@LaunchedEffect
         burst = 0f
-        animate(0f, 1f, tween(700)) { value, _ -> burst = value }
+        val start = androidx.compose.runtime.withFrameNanos { it }
+        while (true) {
+            val t = (androidx.compose.runtime.withFrameNanos { it } - start) / 700_000_000f
+            burst = t.coerceIn(0f, 1f)
+            if (t >= 1f) break
+        }
         burst = 0f
     }
 

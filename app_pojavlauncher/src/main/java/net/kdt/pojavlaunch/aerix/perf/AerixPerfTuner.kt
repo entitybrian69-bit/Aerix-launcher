@@ -255,6 +255,7 @@ object AerixPerfTuner {
      */
     @JvmStatic
     fun applyAtLaunch(activity: Activity, gameDir: File) {
+        runCatching { net.kdt.pojavlaunch.utils.jre.JvmGcTuning.sGcTier = gcModeInt() }
         runCatching { applyGameMode(activity) }
         runCatching { degradeForHeat(activity) }
         runCatching {
@@ -262,15 +263,29 @@ object AerixPerfTuner {
         }
     }
 
-    /** Android 13+ game-mode API: the OS performance mode for our package, best-effort. */
+    /**
+     * Android 13+ game-mode API: the OS performance mode for our package, best-effort. Reached
+     * reflectively so the launcher compiles against every stub surface; game mode values are
+     * standard 0, battery 1, performance 2, and the public setter is per-component.
+     */
     @JvmStatic
     fun applyGameMode(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         if (!prefs(context).getBoolean(PREF_GAME_MODE, true)) return
         if (profile(context) == Profile.BATTERY) return
         runCatching {
-            val manager = context.getSystemService(android.app.GameManager::class.java) ?: return
-            manager.setGameMode(android.app.GameManager.MODE_PERFORMANCE)
+            val managerClass = Class.forName("android.app.GameManager")
+            val manager = context.getSystemService(managerClass) ?: return
+            runCatching {
+                managerClass.getMethod("setGameState", Int::class.javaPrimitiveType).invoke(manager, 2)
+            }
+            runCatching {
+                managerClass
+                    .getMethod("setGameMode", android.content.ComponentName::class.java, Int::class.javaPrimitiveType)
+                    .invoke(manager, android.content.ComponentName(context), 2)
+            }.recoverCatching {
+                managerClass.getMethod("setGameMode", Int::class.javaPrimitiveType).invoke(manager, 2)
+            }
         }
     }
 
@@ -373,7 +388,7 @@ object AerixPerfTuner {
             }
         }
         return runCatching {
-            net.kdt.pojavlaunch.aerix.client.ClientFpsProbe.INSTANCE.read() ?: 0
+            net.kdt.pojavlaunch.aerix.client.ClientFpsProbe.read() ?: 0
         }.getOrDefault(0)
     }
 

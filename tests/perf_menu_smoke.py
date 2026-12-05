@@ -45,8 +45,8 @@ assert '"Battery Saver"' in tuner and '"Balanced"' in tuner and '"Maximum FPS"' 
 assert 'ACTION_BATTERY_CHANGED' in tuner and '"temperature"' in tuner
 assert 'currentThermalStatus' in tuner
 assert '"Cool Down"' in tuner and 'degradeForHeat' in tuner
-# Android game mode at launch.
-assert 'GameManager' in tuner and 'MODE_PERFORMANCE' in tuner
+# Android game mode at launch (reflective, literal mode values).
+assert 'Class.forName("android.app.GameManager")' in tuner and '"setGameMode"' in tuner
 assert 'Build.VERSION_CODES.TIRAMISU' in tuner and 'PREF_GAME_MODE' in tuner
 # Shader-cache warmup reads real files into the page cache.
 assert 'warmShaderCaches' in tuner and 'inputStream' in tuner and 'budgetBytes' in tuner
@@ -60,7 +60,9 @@ assert 'backgroundPaused' in tuner and 'setGameActive' in tuner
 assert 'fun sampleFps' in tuner and 'NativeFrameCounter.read()' in tuner
 
 # ── 2. GC tiering is real flag sets, chosen by the tuner ──────────────────────────────────────
-assert 'AerixPerfTuner.gcModeInt()' in gc
+assert 'public static volatile int sGcTier' in gc and 'int tier = sGcTier;' in gc, \
+    'the tier arrives as a plain field so JvmGcTuning still compiles alone under javac'
+assert 'JvmGcTuning.sGcTier = gcModeInt()' in tuner, 'the tuner must arm the tier at launch'
 assert 'pauseTunedArgs' in gc and 'throughputArgs' in gc
 assert 'MaxGCPauseMillis=30' in gc and 'MaxGCPauseMillis=200' in gc
 assert 'hasExplicitGcArg' in gc, 'user-specified GC flags must always win'

@@ -2,7 +2,6 @@ package net.kdt.pojavlaunch.aerix.booster
 
 import android.app.Activity
 import android.app.ActivityManager
-import android.app.GameManager
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -30,6 +29,9 @@ import net.kdt.pojavlaunch.prefs.LauncherPreferences
 object AerixGameBooster {
 
     /** Presets. Choosing one applies its policy to the toggles below - they stay fine-tunable. */
+    /** android.app.GameManager.GAME_MODE_PERFORMANCE, as a literal so this compiles anywhere. */
+    private const val GAME_MODE_PERFORMANCE = 2
+
     enum class Mode(val label: String, val gameModeValue: Int, val sustained: Boolean,
                     val cpu: Boolean, val touch: Boolean) {
         ECO("Eco", 1 /* GAME_MODE_BATTERY */, false, false, false),
@@ -177,8 +179,8 @@ object AerixGameBooster {
         }.getOrDefault(0)
         return when {
             status >= PowerManager.THERMAL_STATUS_SEVERE -> "Critical"
-            status >= PowerManager.THERMAL_STATUS_SERIOUS -> "Hot"
-            status >= PowerManager.THERMAL_STATUS_MODERATE -> "Warm"
+            status >= PowerManager.THERMAL_STATUS_MODERATE -> "Hot"
+            status >= PowerManager.THERMAL_STATUS_LIGHT -> "Warm"
             else -> "Cool"
         }
     }
@@ -211,7 +213,7 @@ object AerixGameBooster {
         ensureLoaded(context)
         cpuBoost = enabled
         if (enabled) {
-            applyGameMode(context, GameManager.GAME_MODE_PERFORMANCE)
+            applyGameMode(context, GAME_MODE_PERFORMANCE)
             pinBigCores()
         }
         persist(context)
@@ -222,7 +224,7 @@ object AerixGameBooster {
         ensureLoaded(context)
         gpuBoost = enabled
         applySustainedPerformance(context, enabled)
-        if (enabled) applyGameMode(context, GameManager.GAME_MODE_PERFORMANCE)
+        if (enabled) applyGameMode(context, GAME_MODE_PERFORMANCE)
         persist(context)
         lastAction = if (enabled) "GPU Boost on: sustained clocks" else "GPU Boost off"
     }
@@ -257,7 +259,7 @@ object AerixGameBooster {
     fun boostNow(context: Context): String {
         ensureLoaded(context)
         applyMode(context, Mode.TURBO, announce = false)
-        applyGameMode(context, GameManager.GAME_MODE_PERFORMANCE)
+        applyGameMode(context, GAME_MODE_PERFORMANCE)
         pinBigCores()
         val freed = cleanRam(context)
         val summary = "Boosted: turbo applied" + (if (freed > 0) ", ${freed} MB freed" else "")
@@ -268,17 +270,30 @@ object AerixGameBooster {
     // ---------------------------------------------------------------- real actions
 
     /**
-     * The Android 13+ game-mode API. `setGameMode` only succeeds for apps the system treats as a
-     * game; `setGameState` is always accepted and still moves the scheduler. Both are best-effort:
-     * a device that refuses is not an error, it just gets the rest of the boost.
+     * The Android 13+ game-mode API, reached reflectively so the launcher compiles against every
+     * stub surface. Game modes: standard 0, battery 1, performance 2. Game states: loading 2,
+     * ongoing 3. `setGameMode` only succeeds for apps the system treats as a game; `setGameState`
+     * is always accepted and still moves the scheduler. Both are best-effort: a device that
+     * refuses is not an error, it just gets the rest of the boost.
      */
     private fun applyGameMode(context: Context, gameMode: Int) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
         runCatching {
-            val manager = context.getSystemService(GameManager::class.java) ?: return
-            runCatching { manager.setGameState(GameManager.GAME_STATE_LOADING) }
-            manager.setGameMode(gameMode)
-            runCatching { manager.setGameState(GameManager.GAME_STATE_ONGOING) }
+            val managerClass = Class.forName("android.app.GameManager")
+            val manager = context.getSystemService(managerClass) ?: return
+            runCatching {
+                managerClass.getMethod("setGameState", Int::class.javaPrimitiveType).invoke(manager, 2)
+            }
+            runCatching {
+                managerClass
+                    .getMethod("setGameMode", android.content.ComponentName::class.java, Int::class.javaPrimitiveType)
+                    .invoke(manager, android.content.ComponentName(context), gameMode)
+            }.recoverCatching {
+                managerClass.getMethod("setGameMode", Int::class.javaPrimitiveType).invoke(manager, gameMode)
+            }
+            runCatching {
+                managerClass.getMethod("setGameState", Int::class.javaPrimitiveType).invoke(manager, 3)
+            }
         }
     }
 
