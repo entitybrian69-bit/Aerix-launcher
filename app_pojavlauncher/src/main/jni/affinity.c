@@ -109,6 +109,10 @@ void make_big_core_affine() {
     }
 }
 
+/* The JNI entry is Android-only: host-side smoke compiles (gcc tests/affinity_smoke.c
+ * app_pojavlauncher/src/main/jni/affinity.c) must not require a JDK's jni.h. */
+#ifdef __ANDROID__
+
 #include <jni.h>
 
 /**
@@ -123,3 +127,5 @@ Java_net_kdt_pojavlaunch_aerix_booster_AerixGameBooster_nativePinBigCores(JNIEnv
     make_big_core_affine();
     return big_core_affine ? JNI_TRUE : JNI_FALSE;
 }
+
+#endif /* __ANDROID__ */

@@ -751,7 +751,7 @@ object AerixClientPackGenerator {
     private fun stampThunderBolt(pixels: IntArray, sz: Int, cx: Int, cy: Int, flare: Boolean, behind: Boolean) {
         val core = if (behind) 1 else 2
         val zig = intArrayOf(0, -2, 1, -1, 0, 0, 1, 1, 0, 2) // x,y pairs of the zigzag
-        for (p in zig.indices / 2) {
+        for (p in 0 until zig.size / 2) {
             for (dy in 0..core) {
                 for (dx in 0..core) {
                     val x = cx + zig[p * 2] + dx - core / 2
