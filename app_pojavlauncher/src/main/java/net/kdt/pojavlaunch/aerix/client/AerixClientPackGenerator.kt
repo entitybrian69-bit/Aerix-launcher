@@ -22,21 +22,23 @@ import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Generates `Aerix-Client-Pack.zip` inside the Aerix Client instance's `resourcepacks/` folder,
- * preserving 100% authentic Mojang vanilla item/tool/armor artwork while adding live shimmer
- * & floating sparkle particle animations, replacing the Title Screen logo with `AERIX CLIENT`,
- * applying the dark Minecraft-style panorama, and tuning FPS configs.
+ * Generates `Aerix-Client-Pack.zip` inside the Aerix Client instance's `resourcepacks/` folder:
+ * void-purple diamond/netherite gear with looping white shine sweeps, orbiting trident thunder,
+ * animated shimmer on vanilla item sprites, a light-gray GUI theme across all screens, the
+ * `AERIX CLIENT` title logo over the dark landscape panorama, and tuned FPS configs.
  */
 object AerixClientPackGenerator {
 
     const val PACK_FILE_NAME = "Aerix-Client-Pack.zip"
-    private const val PACK_SCHEMA_REV = "v6_aerix_dark_landscape_2026"
+    private const val PACK_SCHEMA_REV = "v7_void_gear_light_gui_2026"
     internal const val CLIENT_BACKGROUND_ASSET = "aerix/client_dark_background.webp"
 
     fun packFormatForVersion(mcVersion: String): Int = ClientVersions.format(mcVersion)
@@ -165,13 +167,17 @@ object AerixClientPackGenerator {
 
             // 1b. All-Dark GUI across ALL Minecraft versions (1.16.5 - 26.3: containers, menus, widgets, sprites)
             if (packFmt < 18) {
-                putBitmap(zos, "assets/minecraft/textures/gui/widgets.png", buildCrimsonDarkWidgets(), writtenPaths)
+                putBitmap(zos, "assets/minecraft/textures/gui/widgets.png", buildLightGrayWidgets(), writtenPaths)
             }
             appendAllDarkGuiTextures(zos, mcVersion, instanceGameDir, packFmt, writtenPaths)
 
-            // 2. 100% Genuine Vanilla Item, Tool, Weapon & Armor Skins + Shimmer & Sparkle Particle Animation!
+            // 2. Genuine vanilla item skins with the pack's live effects: the void-purple
+            //    diamond/netherite gear style, thick white shine sweeps, and trident thunder.
             if (AerixClientStore.packVanillaAnimatedGear) {
                 appendVanillaAnimatedGear(zos, mcVersion, instanceGameDir)
+            } else {
+                // The void-purple look is texture, not animation: it applies either way.
+                appendVoidGearStatic(zos, mcVersion, instanceGameDir)
             }
 
             // 3. Animated Sparkle Enchantment Glint (for enchanted items & worn 3D armor!)
@@ -508,11 +514,21 @@ object AerixClientPackGenerator {
                     }
                     try {
                         val particleColor = resolveMaterialParticleColor(fileName)
-                        val strip = buildVanillaShimmerAndParticleStrip(baseBmp, particleColor, fileName.hashCode())
+                        val voidGear = isVoidGear(fileName)
+                        val themed = if (voidGear) recolorVoidGear(baseBmp) else baseBmp
                         try {
-                            putBitmap(zos, path, strip)
-                            putText(zos, "$path.mcmeta", """{"animation":{"frametime":2}}""")
-                        } finally { strip.recycle() }
+                            val strip = when {
+                                fileName == "trident.png" -> buildTridentThunderStrip(themed)
+                                voidGear || fileName == "ender_pearl.png" -> buildWhiteShineStrip(themed)
+                                else -> buildVanillaShimmerAndParticleStrip(themed, particleColor, fileName.hashCode())
+                            }
+                            try {
+                                putBitmap(zos, path, strip)
+                                putText(zos, "$path.mcmeta", """{"animation":{"frametime":2}}""")
+                            } finally { strip.recycle() }
+                        } finally {
+                            if (themed !== baseBmp) themed.recycle()
+                        }
                     } finally { baseBmp.recycle() }
                 }
             }
@@ -627,6 +643,172 @@ object AerixClientPackGenerator {
         return strip
     }
 
+    /* ═══════════════════════════════════════════════════════════════════════
+     * 3b. VOID-PURPLE GEAR (diamond + netherite) · WHITE SHINE SWEEP · TRIDENT THUNDER
+     * ═══════════════════════════════════════════════════════════════════════ */
+
+    /** Diamond & netherite tools/armor get the void-purple restyle (dark violet metal). */
+    private fun isVoidGear(fileName: String): Boolean {
+        val prefix = fileName.startsWith("diamond_") || fileName.startsWith("netherite_")
+        return prefix && ANIMATED_VANILLA_ITEM_SUFFIXES.any { fileName.endsWith(it) }
+    }
+
+    /**
+     * Restyles a vanilla diamond/netherite sprite into the void-purple metal look:
+     * dark violet body with lavender highlights. The vanilla shading (luminance) and
+     * silhouette are preserved exactly — only hue/saturation change.
+     */
+    private fun recolorVoidGear(baseBmp: Bitmap): Bitmap {
+        val w = baseBmp.width
+        val h = baseBmp.height
+        val pixels = IntArray(w * h)
+        baseBmp.getPixels(pixels, 0, w, 0, 0, w, h)
+        val hsv = FloatArray(3)
+        for (i in pixels.indices) {
+            val c = pixels[i]
+            val a = Color.alpha(c)
+            if (a == 0) continue
+            Color.RGBToHSV(Color.red(c), Color.green(c), Color.blue(c), hsv)
+            val v = hsv[2]
+            // Violet band: shadows drift slightly warmer (magenta-violet), lights cooler (blue-violet).
+            hsv[0] = 262f + v * 12f
+            // Low-saturation pixels (netherite's charcoal metal) gain purple; rich pixels keep theirs.
+            hsv[1] = (if (hsv[1] < 0.35f) 0.35f + v * 0.18f else hsv[1] * 1.02f).coerceAtMost(0.85f)
+            pixels[i] = Color.HSVToColor(a, hsv)
+        }
+        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        out.setPixels(pixels, 0, w, 0, 0, w, h)
+        return out
+    }
+
+    /**
+     * Thick white shine: a bold horizontal light band sweeps from the top of the sprite to
+     * the bottom in a seamless loop, washing the item's opaque pixels bright white as it passes.
+     */
+    private fun buildWhiteShineStrip(baseBmp: Bitmap): Bitmap {
+        val sz = baseBmp.width
+        val frames = 10
+        val strip = Bitmap.createBitmap(sz, sz * frames, Bitmap.Config.ARGB_8888)
+        val basePixels = IntArray(sz * sz)
+        baseBmp.getPixels(basePixels, 0, sz, 0, 0, sz, sz)
+        val framePixels = IntArray(sz * sz)
+        for (f in 0 until frames) {
+            System.arraycopy(basePixels, 0, framePixels, 0, basePixels.size)
+            // Band center travels from above the sprite to below it and loops back to the top.
+            val bandCenter = -3f + f * (sz + 6f) / frames
+            for (y in 0 until sz) {
+                val dist = abs(y - bandCenter)
+                if (dist > 3f) continue
+                for (x in 0 until sz) {
+                    val c = framePixels[y * sz + x]
+                    val a = Color.alpha(c)
+                    if (a < 80) continue
+                    val boost = when {
+                        dist <= 1f -> 0.92f
+                        dist <= 2f -> 0.72f
+                        else -> 0.40f
+                    }
+                    val nr = (Color.red(c) + (255 - Color.red(c)) * boost).toInt().coerceIn(0, 255)
+                    val ng = (Color.green(c) + (255 - Color.green(c)) * boost).toInt().coerceIn(0, 255)
+                    val nb = (Color.blue(c) + (255 - Color.blue(c)) * boost).toInt().coerceIn(0, 255)
+                    framePixels[y * sz + x] = Color.argb(a, nr, ng, nb)
+                }
+            }
+            strip.setPixels(framePixels, 0, sz, 0, f * sz, sz, sz)
+        }
+        return strip
+    }
+
+    /**
+     * Three thunder bolts revolve around the trident one by one: each frame the trio orbits
+     * around the sprite and exactly one bolt flares bright white while the others stay dim,
+     * so the lightning visibly chases around the trident in a looping ring.
+     */
+    private fun buildTridentThunderStrip(baseBmp: Bitmap): Bitmap {
+        val sz = baseBmp.width
+        val frames = 12
+        val strip = Bitmap.createBitmap(sz, sz * frames, Bitmap.Config.ARGB_8888)
+        val basePixels = IntArray(sz * sz)
+        baseBmp.getPixels(basePixels, 0, sz, 0, 0, sz, sz)
+        val framePixels = IntArray(sz * sz)
+        val radius = sz * 0.36f
+        for (f in 0 until frames) {
+            System.arraycopy(basePixels, 0, framePixels, 0, basePixels.size)
+            for (k in 0 until 2) {
+                val angle = Math.toRadians(f * (360.0 / frames) + k * 120.0)
+                val bx = (sz / 2f + cos(angle.toFloat()) * radius).roundToInt()
+                val by = (sz / 2f + sin(angle.toFloat()) * radius).roundToInt()
+                val behind = sin(angle.toFloat()) < -0.15f
+                val flare = (f + k) % 3 == 0 // one bolt at a time, in rotation
+                stampThunderBolt(framePixels, sz, bx, by, flare, behind)
+            }
+            strip.setPixels(framePixels, 0, sz, 0, f * sz, sz, sz)
+        }
+        return strip
+    }
+
+    /** Stamps a small zigzag lightning glyph (white core + electric-blue glow) at (cx, cy). */
+    private fun stampThunderBolt(pixels: IntArray, sz: Int, cx: Int, cy: Int, flare: Boolean, behind: Boolean) {
+        val core = if (behind) 1 else 2
+        val zig = intArrayOf(0, -2, 1, -1, 0, 0, 1, 1, 0, 2) // x,y pairs of the zigzag
+        for (p in zig.indices / 2) {
+            for (dy in 0..core) {
+                for (dx in 0..core) {
+                    val x = cx + zig[p * 2] + dx - core / 2
+                    val y = cy + zig[p * 2 + 1] + dy - core / 2
+                    if (x !in 0 until sz || y !in 0 until sz) continue
+                    val old = pixels[y * sz + x]
+                    if (Color.alpha(old) in 2..130 && !flare) continue
+                    val alpha = when {
+                        flare && !behind -> 255
+                        flare -> 175
+                        !behind -> 110
+                        else -> 70
+                    }
+                    val col = if (flare && dx == 0 && dy == 0) {
+                        Color.argb(alpha, 255, 255, 255)
+                    } else {
+                        Color.argb(alpha, 159, 232, 255)
+                    }
+                    pixels[y * sz + x] = col
+                }
+            }
+        }
+    }
+
+    /**
+     * When item-sprite animation is toggled off, the void-purple restyle still ships as static
+     * replacement textures (diamond & netherite tools/armor only, no `.mcmeta`).
+     */
+    private fun appendVoidGearStatic(zos: ZipOutputStream, mcVersion: String, instanceGameDir: File) {
+        val jar = findVanillaClientJar(mcVersion, instanceGameDir) ?: return
+        runCatching {
+            ZipFile(jar).use { zf ->
+                val entries = zf.entries()
+                while (entries.hasMoreElements()) {
+                    val entry = entries.nextElement()
+                    if (entry.isDirectory) continue
+                    val path = entry.name
+                    if (!path.startsWith("assets/minecraft/textures/item/") || !path.endsWith(".png")) continue
+                    val fileName = path.substringAfterLast('/')
+                    if (!isVoidGear(fileName)) continue
+                    val bytes = zf.getInputStream(entry).use { it.readBytes() }
+                    val baseBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
+                    try {
+                        val themed = recolorVoidGear(baseBmp)
+                        try {
+                            putBitmap(zos, path, themed)
+                        } finally {
+                            themed.recycle()
+                        }
+                    } finally {
+                        baseBmp.recycle()
+                    }
+                }
+            }
+        }
+    }
+
     /**
      * Luminous crimson-prism + white starlight enchantment glint (`128×128`) so enchanted tools,
      * weapons, and 3D worn armor shimmer with crisp animated particle streaks!
@@ -671,7 +853,7 @@ object AerixClientPackGenerator {
         return bmp
     }
 
-    /* ── Pack Icon, Crimson Widgets, Low Fire & Shield Helpers ────────────── */
+    /* ── Pack Icon, Themed Widgets, Low Fire & Shield Helpers ────────────── */
 
     private fun buildPackIcon(context: Context): Bitmap {
         val bmp = Bitmap.createBitmap(128, 128, Bitmap.Config.ARGB_8888)
@@ -700,52 +882,52 @@ object AerixClientPackGenerator {
         return bmp
     }
 
-    private fun buildCrimsonDarkWidgets(): Bitmap {
+    private fun buildLightGrayWidgets(): Bitmap {
         val bmp = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
         val c = Canvas(bmp)
         val fillPaint = Paint()
         val borderPaint = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f }
 
         // 1. 9-Slot Hotbar (0, 0, w=182, h=22)
-        fillPaint.color = Color.argb(180, 20, 22, 27)
+        fillPaint.color = Color.argb(185, 178, 178, 184)
         c.drawRect(0f, 0f, 182f, 22f, fillPaint)
-        borderPaint.color = Color.argb(215, 220, 30, 58)
+        borderPaint.color = Color.argb(230, 84, 84, 92)
         c.drawRect(0.5f, 0.5f, 181.5f, 21.5f, borderPaint)
-        borderPaint.color = Color.argb(90, 90, 96, 112)
+        borderPaint.color = Color.argb(110, 110, 110, 120)
         for (i in 1..8) {
             val sx = 1f + i * 20f
             c.drawLine(sx, 2f, sx, 20f, borderPaint)
         }
 
         // 2. Selected Hotbar Slot Selector (0, 22, w=24, h=24)
-        fillPaint.color = Color.argb(75, 220, 30, 58)
+        fillPaint.color = Color.argb(80, 255, 255, 255)
         c.drawRect(1f, 23f, 23f, 45f, fillPaint)
-        borderPaint.color = Color.argb(255, 255, 46, 76)
+        borderPaint.color = Color.argb(255, 255, 255, 255)
         c.drawRect(0.5f, 22.5f, 23.5f, 45.5f, borderPaint)
-        borderPaint.color = Color.argb(220, 220, 30, 58)
+        borderPaint.color = Color.argb(220, 190, 190, 198)
         c.drawRect(1.5f, 23.5f, 22.5f, 44.5f, borderPaint)
 
         // 3. Offhand Left/Right Slots
-        fillPaint.color = Color.argb(180, 20, 22, 27)
+        fillPaint.color = Color.argb(185, 178, 178, 184)
         c.drawRect(24f, 23f, 46f, 45f, fillPaint)
         c.drawRect(60f, 23f, 82f, 45f, fillPaint)
-        borderPaint.color = Color.argb(195, 220, 30, 58)
+        borderPaint.color = Color.argb(200, 84, 84, 92)
         c.drawRect(24.5f, 23.5f, 45.5f, 44.5f, borderPaint)
         c.drawRect(60.5f, 23.5f, 81.5f, 44.5f, borderPaint)
 
-        // 4-7. Title & Menu Buttons — Sleek Obsidian Dark Gray + Crimson Rim
-        drawCrimsonButton(c, 0f, 46f, 200f, 20f, Color.argb(150, 18, 20, 24), Color.argb(110, 72, 76, 90))
-        drawCrimsonButton(c, 0f, 66f, 200f, 20f, Color.argb(210, 24, 26, 32), Color.argb(225, 220, 30, 58))
-        drawCrimsonButton(c, 0f, 86f, 200f, 20f, Color.argb(230, 68, 18, 28), Color.argb(255, 255, 58, 86))
-        drawCrimsonButton(c, 0f, 106f, 20f, 20f, Color.argb(210, 24, 26, 32), Color.argb(225, 220, 30, 58))
-        drawCrimsonButton(c, 0f, 126f, 20f, 20f, Color.argb(230, 68, 18, 28), Color.argb(255, 255, 58, 86))
-        borderPaint.color = Color.WHITE
+        // 4-7. Title & Menu Buttons — soft light gray + cool gray rims (light GUI theme)
+        drawThemedButton(c, 0f, 46f, 200f, 20f, Color.argb(150, 160, 160, 168), Color.argb(110, 120, 120, 130))
+        drawThemedButton(c, 0f, 66f, 200f, 20f, Color.argb(210, 178, 178, 184), Color.argb(225, 84, 84, 92))
+        drawThemedButton(c, 0f, 86f, 200f, 20f, Color.argb(230, 206, 206, 212), Color.argb(255, 255, 255, 255))
+        drawThemedButton(c, 0f, 106f, 20f, 20f, Color.argb(210, 178, 178, 184), Color.argb(225, 84, 84, 92))
+        drawThemedButton(c, 0f, 126f, 20f, 20f, Color.argb(230, 206, 206, 212), Color.argb(255, 255, 255, 255))
+        borderPaint.color = Color.rgb(84, 84, 92)
         c.drawCircle(10f, 116f, 5f, borderPaint)
         c.drawCircle(10f, 136f, 5f, borderPaint)
         return bmp
     }
 
-    private fun drawCrimsonButton(c: Canvas, x: Float, y: Float, w: Float, h: Float, fill: Int, rim: Int) {
+    private fun drawThemedButton(c: Canvas, x: Float, y: Float, w: Float, h: Float, fill: Int, rim: Int) {
         val fp = Paint().apply { color = fill }
         c.drawRect(x + 1f, y + 1f, x + w - 1f, y + h - 1f, fp)
         val sheen = Paint().apply { color = Color.argb(70, 255, 255, 255) }
@@ -807,14 +989,13 @@ object AerixClientPackGenerator {
     """.trimIndent()
 
     /* ═══════════════════════════════════════════════════════════════════════
-     * 4. ALL-DARK GUI ACROSS ALL MINECRAFT VERSIONS (1.16.5 – 26.3)
+     * 4. LIGHT-GRAY GUI ACROSS ALL MINECRAFT VERSIONS (1.16.5 – 26.3)
      * ═══════════════════════════════════════════════════════════════════════ */
 
     /**
      * Transforms every vanilla GUI texture & sprite under `assets/minecraft/textures/gui/` from
-     * `<mcVersion>.jar` (plus `.png.mcmeta` 9-slice metadata and container title formatting in
-     * `en_us.json`) into Aerix's Obsidian Dark + Crimson theme, and emits built-in dark
-     * fallbacks when the vanilla JAR is not yet downloaded.
+     * `<mcVersion>.jar` (plus `.png.mcmeta` 9-slice metadata) into Aerix's light-gray GUI theme,
+     * and emits built-in light fallbacks when the vanilla JAR is not yet downloaded.
      */
     private fun appendAllDarkGuiTextures(
         zos: ZipOutputStream,
@@ -838,7 +1019,7 @@ object AerixClientPackGenerator {
                         val bytes = zf.getInputStream(entry).use { it.readBytes() }
                         val rawBmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: continue
                         val darkBmp = try {
-                            darkenGuiBitmap(rawBmp, path)
+                            recolorGuiLightGray(rawBmp, path)
                         } finally {
                             rawBmp.recycle()
                         } ?: continue
@@ -856,12 +1037,11 @@ object AerixClientPackGenerator {
                         }
                     }
 
-                    darkenContainerLangJson(zos, zf, writtenPaths)
                 }
             }
         }
 
-        appendDarkFallbackGuiAssets(zos, packFmt, writtenPaths)
+        appendLightFallbackGuiAssets(zos, packFmt, writtenPaths)
     }
 
     private fun shouldKeepUntouchedGuiPath(path: String, packFmt: Int): Boolean {
@@ -904,7 +1084,7 @@ object AerixClientPackGenerator {
         return false
     }
 
-    private fun darkenGuiBitmap(src: Bitmap, path: String): Bitmap? {
+    private fun recolorGuiLightGray(src: Bitmap, path: String): Bitmap? {
         val w = src.width
         val h = src.height
         if (w <= 0 || h <= 0) return null
@@ -954,55 +1134,52 @@ object AerixClientPackGenerator {
             }
 
             if (isBook) {
-                // Keep black book ink readable while removing bright cream glare.
+                // Light theme: book pages become light gray paper; the dark ink stays untouched.
                 if (luma > 135f) {
-                    val scale = if (sat > 24) 0.52f else 0.48f
                     pixels[i] = Color.argb(
                         a,
-                        (r * scale).roundToInt().coerceIn(22, 128),
-                        (g * scale).roundToInt().coerceIn(24, 122),
-                        (b * scale).roundToInt().coerceIn(28, 114)
+                        (r * 0.35f + 214f * 0.65f).roundToInt().coerceIn(170, 238),
+                        (g * 0.35f + 214f * 0.65f).roundToInt().coerceIn(170, 238),
+                        (b * 0.35f + 210f * 0.65f).roundToInt().coerceIn(168, 236)
                     )
                 }
                 continue
             }
 
             if (sat <= 26) {
-                val (nr, ng, nb) = when {
+                // Light-gray GUI: every neutral pixel folds into one soft light gray family
+                // (photo-2 look) while keeping vanilla's shading structure intact.
+                val l = when {
                     luma >= 235f -> when {
-                        isHighlighted -> Triple(220, 30, 58)
-                        isSliderThumb -> Triple(82, 88, 104)
-                        else -> Triple(56, 60, 71)
+                        isHighlighted -> 242f
+                        isSliderThumb -> 150f
+                        else -> 232f
                     }
                     luma >= 175f -> {
                         val t = ((luma - 175f) / 60f).coerceIn(0f, 1f)
-                        if (isSliderThumb) {
-                            Triple((56 + t * 14).roundToInt(), (60 + t * 16).roundToInt(), (72 + t * 18).roundToInt())
-                        } else if (isHighlighted) {
-                            Triple((40 + t * 14).roundToInt(), (24 + t * 8).roundToInt(), (32 + t * 10).roundToInt())
-                        } else {
-                            Triple((28 + t * 10).roundToInt(), (30 + t * 11).roundToInt(), (37 + t * 13).roundToInt())
-                        }
+                        if (isSliderThumb) 148f + t * 26f
+                        else if (isHighlighted) 214f + t * 26f
+                        else 182f + t * 44f
                     }
                     luma >= 115f -> {
                         val t = ((luma - 115f) / 60f).coerceIn(0f, 1f)
-                        if (isSliderThumb) {
-                            Triple((42 + t * 12).roundToInt(), (45 + t * 13).roundToInt(), (55 + t * 15).roundToInt())
-                        } else {
-                            Triple((18 + t * 8).roundToInt(), (20 + t * 8).roundToInt(), (25 + t * 10).roundToInt())
-                        }
+                        if (isSliderThumb) 118f + t * 30f
+                        else 132f + t * 50f
                     }
                     luma >= 55f -> {
                         val t = ((luma - 55f) / 60f).coerceIn(0f, 1f)
-                        Triple((11 + t * 6).roundToInt(), (12 + t * 6).roundToInt(), (16 + t * 8).roundToInt())
+                        74f + t * 58f
                     }
-                    else -> Triple(8, 9, 12)
+                    else -> 42f + (luma / 55f).coerceIn(0f, 1f) * 30f
                 }
-                pixels[i] = Color.argb(a, nr, ng, nb)
+                val li = l.roundToInt().coerceIn(0, 255)
+                pixels[i] = Color.argb(a, li, li, min(255, li + 3))
             } else if (isEarthOrMenuBg && r >= g && g >= b && (r - b) <= 80) {
-                // Darken brown dirt / stone / menu backgrounds into obsidian dark slate.
-                val darkLuma = (luma * 0.24f).roundToInt().coerceIn(12, 34)
-                pixels[i] = Color.argb(a, darkLuma, darkLuma + 1, darkLuma + 5)
+                // Dirt / stone / menu backgrounds become the same light gray family.
+                val lr = (r * 0.30f + 172f * 0.70f).roundToInt().coerceIn(120, 224)
+                val lg = (g * 0.30f + 172f * 0.70f).roundToInt().coerceIn(120, 224)
+                val lb = (b * 0.30f + 178f * 0.70f).roundToInt().coerceIn(122, 228)
+                pixels[i] = Color.argb(a, lr, lg, lb)
             }
         }
 
@@ -1011,61 +1188,27 @@ object AerixClientPackGenerator {
         return out
     }
 
-    private fun darkenContainerLangJson(
-        zos: ZipOutputStream,
-        zf: ZipFile,
-        writtenPaths: MutableSet<String>
-    ) {
-        val langPath = "assets/minecraft/lang/en_us.json"
-        if (writtenPaths.contains(langPath)) return
-        val entry = zf.getEntry(langPath) ?: return
-        runCatching {
-            val rawJson = zf.getInputStream(entry).use { it.readBytes().toString(Charsets.UTF_8) }
-            val src = JSONObject(rawJson)
-            val dst = JSONObject()
-            val keys = src.keys()
-            while (keys.hasNext()) {
-                val key = keys.next()
-                val value = src.optString(key, "")
-                val isTitleKey = (key.startsWith("container.") &&
-                    key != "container.isLocked" &&
-                    key != "container.spectatorCantOpen") ||
-                    key.startsWith("itemGroup.") ||
-                    key.startsWith("merchant.") ||
-                    key == "gui.advancements" ||
-                    key == "inventory.binSlot" ||
-                    key == "advancements.sad_label" ||
-                    key == "advancements.empty"
-                if (isTitleKey && value.isNotEmpty() && !value.startsWith("\u00a7")) {
-                    dst.put(key, "\u00a77$value")
-                } else {
-                    dst.put(key, value)
-                }
-            }
-            putText(zos, langPath, dst.toString(), writtenPaths)
-        }
-    }
 
-    private fun appendDarkFallbackGuiAssets(
+    private fun appendLightFallbackGuiAssets(
         zos: ZipOutputStream,
         packFmt: Int,
         writtenPaths: MutableSet<String>
     ) {
-        val darkTile = buildDarkBackdropTile(16, 16, 0xFF13151B.toInt(), 0xFF181B22.toInt())
+        val lightTile = buildBackdropTile(16, 16, 0xFFB2B2B8.toInt(), 0xFFA8A8AE.toInt())
         try {
-            putBitmap(zos, "assets/minecraft/textures/gui/options_background.png", darkTile, writtenPaths)
+            putBitmap(zos, "assets/minecraft/textures/gui/options_background.png", lightTile, writtenPaths)
             if (packFmt >= 18) {
-                putBitmap(zos, "assets/minecraft/textures/gui/menu_background.png", darkTile, writtenPaths)
-                putBitmap(zos, "assets/minecraft/textures/gui/menu_list_background.png", darkTile, writtenPaths)
-                putBitmap(zos, "assets/minecraft/textures/gui/tab_header_background.png", darkTile, writtenPaths)
+                putBitmap(zos, "assets/minecraft/textures/gui/menu_background.png", lightTile, writtenPaths)
+                putBitmap(zos, "assets/minecraft/textures/gui/menu_list_background.png", lightTile, writtenPaths)
+                putBitmap(zos, "assets/minecraft/textures/gui/tab_header_background.png", lightTile, writtenPaths)
             }
         } finally {
-            darkTile.recycle()
+            lightTile.recycle()
         }
 
         if (packFmt < 18) return
 
-        val inworldTile = buildDarkBackdropTile(16, 16, 0xC8101217.toInt(), 0xC814171E.toInt())
+        val inworldTile = buildBackdropTile(16, 16, 0xC8ACACB2.toInt(), 0xC8A2A2A8.toInt())
         try {
             putBitmap(zos, "assets/minecraft/textures/gui/inworld_menu_background.png", inworldTile, writtenPaths)
             putBitmap(zos, "assets/minecraft/textures/gui/inworld_menu_list_background.png", inworldTile, writtenPaths)
@@ -1075,7 +1218,7 @@ object AerixClientPackGenerator {
 
         val sep = Bitmap.createBitmap(32, 2, Bitmap.Config.ARGB_8888)
         sep.setPixels(
-            IntArray(64) { idx -> if (idx < 32) 0xFF0A0B0E.toInt() else 0xFF2D313C.toInt() },
+            IntArray(64) { idx -> if (idx < 32) 0xFF8A8A92.toInt() else 0xFFD6D6DC.toInt() },
             0, 32, 0, 0, 32, 2
         )
         try {
@@ -1089,14 +1232,14 @@ object AerixClientPackGenerator {
 
         val buttonMeta = """{"gui":{"scaling":{"type":"nine_slice","width":200,"height":20,"border":3}}}"""
         val buttons = listOf(
-            "assets/minecraft/textures/gui/sprites/widget/button.png" to Pair(0xD2181A20.toInt(), 0xFF383C47.toInt()),
-            "assets/minecraft/textures/gui/sprites/widget/button_disabled.png" to Pair(0x96121418.toInt(), 0xFF252830.toInt()),
-            "assets/minecraft/textures/gui/sprites/widget/button_highlighted.png" to Pair(0xE634141C.toInt(), 0xFFDC1E3A.toInt())
+            "assets/minecraft/textures/gui/sprites/widget/button.png" to Pair(0xD2B2B2B8.toInt(), 0xFF6E6E78.toInt()),
+            "assets/minecraft/textures/gui/sprites/widget/button_disabled.png" to Pair(0x969C9CA4.toInt(), 0xFF82828C.toInt()),
+            "assets/minecraft/textures/gui/sprites/widget/button_highlighted.png" to Pair(0xE6D0D0D8.toInt(), 0xFF9A9AA6.toInt())
         )
         for ((btnPath, colors) in buttons) {
             if (!writtenPaths.contains(btnPath)) {
                 val bmp = Bitmap.createBitmap(200, 20, Bitmap.Config.ARGB_8888)
-                drawCrimsonButton(Canvas(bmp), 0f, 0f, 200f, 20f, colors.first, colors.second)
+                drawThemedButton(Canvas(bmp), 0f, 0f, 200f, 20f, colors.first, colors.second)
                 try {
                     putBitmap(zos, btnPath, bmp, writtenPaths)
                     putText(zos, "$btnPath.mcmeta", buttonMeta, writtenPaths)
@@ -1110,11 +1253,11 @@ object AerixClientPackGenerator {
         if (!writtenPaths.contains(hotbarPath)) {
             val hb = Bitmap.createBitmap(182, 22, Bitmap.Config.ARGB_8888)
             val c = Canvas(hb)
-            val fp = Paint().apply { color = Color.argb(185, 18, 20, 25) }
-            val bp = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(215, 220, 30, 58) }
+            val fp = Paint().apply { color = Color.argb(190, 178, 178, 184) }
+            val bp = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(230, 84, 84, 92) }
             c.drawRect(0f, 0f, 182f, 22f, fp)
             c.drawRect(0.5f, 0.5f, 181.5f, 21.5f, bp)
-            bp.color = Color.argb(90, 90, 96, 112)
+            bp.color = Color.argb(110, 110, 110, 120)
             for (i in 1..8) c.drawLine(1f + i * 20f, 2f, 1f + i * 20f, 20f, bp)
             try {
                 putBitmap(zos, hotbarPath, hb, writtenPaths)
@@ -1128,8 +1271,8 @@ object AerixClientPackGenerator {
         if (!writtenPaths.contains(hotbarSelPath)) {
             val sel = Bitmap.createBitmap(24, 24, Bitmap.Config.ARGB_8888)
             val c = Canvas(sel)
-            val fp = Paint().apply { color = Color.argb(75, 220, 30, 58) }
-            val bp = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(255, 255, 46, 76) }
+            val fp = Paint().apply { color = Color.argb(80, 255, 255, 255) }
+            val bp = Paint().apply { style = Paint.Style.STROKE; strokeWidth = 1f; color = Color.argb(255, 255, 255, 255) }
             c.drawRect(1f, 1f, 23f, 23f, fp)
             c.drawRect(0.5f, 0.5f, 23.5f, 23.5f, bp)
             try {
@@ -1140,7 +1283,7 @@ object AerixClientPackGenerator {
         }
     }
 
-    private fun buildDarkBackdropTile(w: Int, h: Int, primary: Int, accent: Int): Bitmap {
+    private fun buildBackdropTile(w: Int, h: Int, primary: Int, accent: Int): Bitmap {
         val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val pixels = IntArray(w * h)
         for (y in 0 until h) {
