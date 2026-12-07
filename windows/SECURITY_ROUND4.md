@@ -259,3 +259,45 @@ Stated plainly, because it is the difference between this report and a clean ver
   structure. That is not the same as double-clicking it.
 - **The ML verdict may not move at all.** If it does not, §6 is ready to send.
 
+
+## 13. The SmartScreen dialog, and how it differs from the VirusTotal finding
+
+A blue **"Windows protected your PC"** screen appeared when running the build. It is worth separating
+the two things, because they are produced by unrelated systems and only one of them is a security
+judgement.
+
+| | VirusTotal / Trapmine | SmartScreen |
+|---|---|---|
+| What it is | A third-party ML verdict on the file | Microsoft's reputation lookup before running a download |
+| Says | "this file resembles things we consider suspicious" | "I have no evidence about this file or its publisher" |
+| Considers whether the file is harmful | Yes | No — it considers whether it is *known* |
+| Fixed by | Changing the binary, or a false-positive report | A signature plus accumulated download history |
+
+SmartScreen fires on the [Mark of the Web](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
+that a browser writes when it downloads a file. An unsigned build has only a file hash to be judged
+on, and a hash nobody has run before is unrecognised *by definition*. Two upstream facts matter and
+both are outside our control:
+
+- Reputation is per version for unsigned files — every rebuild starts again at zero.
+- Microsoft documents no manual submission channel for consumer SmartScreen reputation. It
+  accumulates from "several weeks and hundreds of clean installs", and independent measurements put
+  a new publisher certificate at roughly **1,400–3,500 installs over 18 days to 3 months**.
+
+**So the honest answer to "how do I stop it":** for an individual developer in India today, the
+cheapest reliable route is Azure Artifact Signing — but its Public Trust certificates are limited to
+individuals in the **USA and Canada**, and to organisations in a specific country list that does not
+include India. That leaves an OV certificate from a CA ($150–300/year, hardware token or cloud HSM),
+which removes *Unknown publisher* and lets reputation accumulate, but **still shows the dialog on the
+first download**. There is no configuration, flag or build change that makes it disappear from day
+one. Microsoft removed the EV shortcut for this in 2024.
+
+What *is* in our control, and now is:
+
+1. `windows/INSTALL.md` tells users what the dialog means and how to verify the file before
+   dismissing it, with the hash and the `Get-FileHash` command.
+2. The release notes carry the current hashes and the same guidance.
+3. The signing path already exists and fails closed; the moment a certificate is configured the
+   build signs and verifies. Nothing about the release process needs to change to adopt it.
+
+What is **not** done, and should not be: telling users to disable Defender, add an exclusion, or turn
+off SmartScreen. Those are the instructions this project will not give.

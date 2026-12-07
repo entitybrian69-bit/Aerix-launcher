@@ -9,6 +9,10 @@ desktop LWJGL, a real `java.exe` child process and a Swing/Java2D window.
 Analysis behind the port: [`../DESKTOP_MIGRATION_PLAN.md`](../DESKTOP_MIGRATION_PLAN.md).
 Feature matrix: [`../FEATURE_CHECKLIST.md`](../FEATURE_CHECKLIST.md).
 
+**Installing it, and the warnings Windows will show you: [`../INSTALL.md`](../INSTALL.md).** The build
+is not code-signed, so SmartScreen shows an "unrecognized app" box on first run. That page explains
+what the box does and does not mean, and how to check the file's hash before dismissing it.
+
 ---
 
 ## Build
