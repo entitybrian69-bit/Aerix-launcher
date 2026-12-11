@@ -97,7 +97,6 @@ fun HapticsTabContent(activity: FragmentActivity) {
                     summary = stringResource(R.string.aerix_haptics_master_summary),
                     checked = enabled,
                     onCheckedChange = { on ->
-                        enabled = on
                         AerixHapticsStore.enabled = on
                         AerixHapticsStore.save(activity)
                     }
@@ -116,7 +115,6 @@ fun HapticsTabContent(activity: FragmentActivity) {
                 currentPresetId = presetId,
                 onApply = { preset ->
                     AerixHapticsStore.applyPreset(preset)
-                    presetId = preset.id
                     AerixHapticsStore.save(activity)
                 }
             )
