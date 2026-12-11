@@ -38,7 +38,7 @@ import kotlin.math.roundToInt
 object AerixClientPackGenerator {
 
     const val PACK_FILE_NAME = "Aerix-Client-Pack.zip"
-    private const val PACK_SCHEMA_REV = "v7_void_gear_light_gui_2026"
+    private const val PACK_SCHEMA_REV = "v8_haptics_2026"
     internal const val CLIENT_BACKGROUND_ASSET = "aerix/client_dark_background.webp"
 
     fun packFormatForVersion(mcVersion: String): Int = ClientVersions.format(mcVersion)
@@ -68,6 +68,7 @@ object AerixClientPackGenerator {
      */
     fun ensurePackUpToDate(context: Context, instanceGameDir: File, mcVersion: String) {
         AerixClientStore.init(context)
+        AerixHapticsStore.init(context)
         val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
         val zipFile = File(rpDir, PACK_FILE_NAME)
         val legacyStampFile = File(rpDir, ".aerix_pack_stamp")
@@ -88,7 +89,8 @@ object AerixClientPackGenerator {
             append("totem=").append(AerixClientStore.packCompactTotem).append('|')
             append("pump=").append(AerixClientStore.packNoPumpkinBlur).append('|')
             append("water=").append(AerixClientStore.packClearWater).append('|')
-            append("allDarkGui=1")
+            append("allDarkGui=1").append('|')
+            append("haptics=").append(AerixHapticsStore.stamp())
         }
         val currentStamp = if (stampFile.isFile) runCatching { stampFile.readText().trim() }.getOrDefault("") else ""
         if (!zipFile.isFile || zipFile.length() < 1024L || currentStamp != desiredStamp) {
@@ -224,6 +226,9 @@ object AerixClientPackGenerator {
                 pb.eraseColor(Color.TRANSPARENT)
                 putBitmap(zos, "assets/minecraft/textures/misc/pumpkinblur.png", pb)
             }
+
+            // 9. Haptics: custom action sounds (21 mini sounds + user imports, per-action mapping)
+            appendHapticsSounds(zos, context, writtenPaths)
         }
 
         applyClientOptionsTxt(instanceGameDir, mcVersion)
@@ -1294,6 +1299,43 @@ object AerixClientPackGenerator {
         }
         bmp.setPixels(pixels, 0, w, 0, 0, w, h)
         return bmp
+    }
+
+    /**
+     * Ships the Haptics custom action sounds into the pack: the 21 built-in mini sounds,
+     * any user-imported `.ogg` files the mapping references, and `sounds.json` with the
+     * per-action replacements (None = silent replacement).
+     */
+    private fun appendHapticsSounds(
+        zos: ZipOutputStream,
+        context: Context,
+        writtenPaths: MutableSet<String>
+    ) {
+        if (!AerixHapticsStore.enabled) return
+        for (sound in HapticsSoundCatalog.SOUNDS) {
+            val outPath = "assets/minecraft/sounds/aerix/haptics/${sound.id}.ogg"
+            if (writtenPaths.contains(outPath)) continue
+            runCatching {
+                context.assets.open("aerix/haptics/${sound.id}.ogg").use { input ->
+                    putBytes(zos, outPath, input.readBytes(), writtenPaths)
+                }
+            }
+        }
+        val customDir = AerixHapticsStore.customDir(context)
+        for (name in AerixHapticsStore.customSoundNames) {
+            val safe = HapticsSoundCatalog.sanitizeSoundName(name) + ".ogg"
+            val outPath = "assets/minecraft/sounds/aerix/haptics_custom/$safe"
+            if (writtenPaths.contains(outPath)) continue
+            val file = File(customDir, name)
+            if (!file.isFile) continue
+            runCatching { putBytes(zos, outPath, file.readBytes(), writtenPaths) }
+        }
+        putText(
+            zos,
+            "assets/minecraft/sounds.json",
+            HapticsSoundCatalog.buildSoundsJson(AerixHapticsStore.assignments),
+            writtenPaths
+        )
     }
 
     private fun putBytes(

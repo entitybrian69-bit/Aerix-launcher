@@ -81,6 +81,7 @@ jobs:
           python3 tests/skin_preview_camera_smoke.py
           python3 tests/client_background_smoke.py
           python3 tests/client_pack_art_smoke.py
+          python3 tests/haptics_sounds_smoke.py
           python3 tests/instance_renderer_smoke.py
           python3 tests/renderer_defaults_smoke.py
           python3 tests/fastclient_assets_smoke.py
@@ -188,6 +189,11 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             tests/RefreshModeChoiceOfflineTest.kt -d "$RUNNER_TEMP/aerix-refresh-choice.jar"
           java -cp "$RUNNER_TEMP/aerix-refresh-choice.jar:$RUNNER_TEMP/aerix-kotlin/lib/kotlin-stdlib.jar" RefreshModeChoiceOfflineTestKt
+          # Haptics catalog: the sounds.json writer is pure Kotlin and runs standalone here.
+          "$RUNNER_TEMP/aerix-kotlin/bin/kotlinc" \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/client/HapticsSoundCatalog.kt \
+            tests/HapticsCatalogOfflineTest.kt -d "$RUNNER_TEMP/aerix-haptics-test.jar"
+          java -cp "$RUNNER_TEMP/aerix-haptics-test.jar:$RUNNER_TEMP/aerix-kotlin/lib/kotlin-stdlib.jar" HapticsCatalogOfflineTestKt
           "$RUNNER_TEMP/aerix-kotlin/bin/kotlinc" tests/refresh_display_stubs/*.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/DisplayRefreshMode.kt \

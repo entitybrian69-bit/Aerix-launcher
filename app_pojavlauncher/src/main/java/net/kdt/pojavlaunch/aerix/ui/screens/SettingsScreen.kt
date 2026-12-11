@@ -161,6 +161,7 @@ private val settingTabItems = listOf(
     SettingTabItem(AerixNav.TAB_RENDERER, R.drawable.aerix_ic_video_settings, "Renderer"),
     SettingTabItem(AerixNav.TAB_GAME, R.drawable.aerix_ic_rocket_launch_filled, "Game"),
     SettingTabItem(AerixNav.TAB_PERFORMANCE, R.drawable.ic_px_speed, "Performance"),
+    SettingTabItem(AerixNav.TAB_HAPTICS, R.drawable.aerix_ic_music_note, "Haptics"),
     SettingTabItem(AerixNav.TAB_JAVA, R.drawable.aerix_ic_java, "Java"),
     SettingTabItem(AerixNav.TAB_WALLPAPERS, R.drawable.aerix_ic_format_paint_outlined, "Wallpapers"),
     SettingTabItem(AerixNav.TAB_LAUNCHER, R.drawable.aerix_ic_setting_launcher, "Launcher"),
@@ -237,6 +238,7 @@ fun SettingsScreen(activity: FragmentActivity, tabKey: String, onTabChanged: (St
                 AerixNav.TAB_RENDERER -> RendererTabContent(activity)
                 AerixNav.TAB_GAME -> GameTabContent(activity)
                 AerixNav.TAB_PERFORMANCE -> PerformanceTabContent(activity)
+                AerixNav.TAB_HAPTICS -> HapticsTabContent(activity)
                 AerixNav.TAB_JAVA -> JavaManageTabContent(activity)
                 AerixNav.TAB_WALLPAPERS -> WallpapersScreen(modifier = Modifier.fillMaxSize())
                 AerixNav.TAB_LAUNCHER -> LauncherTabContent(activity)

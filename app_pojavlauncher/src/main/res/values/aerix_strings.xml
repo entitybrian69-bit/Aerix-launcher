@@ -609,4 +609,18 @@
     <string name="aerix_ingame_menu_switch_restart">The game is signed in as %1$s. Switching to %2$s restarts it, so the world you are in now is closed.</string>
     <string name="aerix_ingame_menu_switch_restart_confirm">Switch and restart</string>
     <string name="aerix_ingame_menu_switch_restart_cancel">Not now</string>
+    <!-- Haptics: custom action-sound system -->
+    <string name="aerix_haptics_master_title">Haptics sound pack</string>
+    <string name="aerix_haptics_master_summary">Replace game action sounds with your own mini sounds. Changes apply at the next game launch.</string>
+    <string name="aerix_haptics_import_title">Import custom sound</string>
+    <string name="aerix_haptics_import_summary">Add your own short .ogg file to every sound list</string>
+    <string name="aerix_haptics_preset_title">Quick preset</string>
+    <string name="aerix_haptics_preset_custom">Custom (hand-tuned)</string>
+    <string name="aerix_haptics_actions_section">Action sounds</string>
+    <string name="aerix_haptics_next_launch_note">Sound changes apply the next time you launch the game.</string>
+    <string name="aerix_haptics_sound_title">Sound</string>
+    <string name="aerix_haptics_variant_title">Random variant (optional)</string>
+    <string name="aerix_haptics_pitch">Pitch</string>
+    <string name="aerix_haptics_volume">Volume</string>
+    <string name="aerix_haptics_preview">Preview</string>
 </resources>
