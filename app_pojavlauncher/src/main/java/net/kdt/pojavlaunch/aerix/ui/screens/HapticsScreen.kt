@@ -77,8 +77,8 @@ fun HapticsTabContent(activity: FragmentActivity) {
         }
     }
 
-    var enabled by remember { AerixHapticsStore.enabled }
-    var presetId by remember { AerixHapticsStore.presetId }
+    val enabled = AerixHapticsStore.enabled
+    val presetId = AerixHapticsStore.presetId
     val assignments = AerixHapticsStore.assignments
     val customNames = AerixHapticsStore.customSoundNames
 
