@@ -34,26 +34,33 @@ object AerixHapticsStore {
     fun init(context: Context) {
         if (loaded) return
         loaded = true
-        runCatching {
-            val raw = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                .getString(KEY_STATE, null) ?: return@runCatching
-            val json = JSONObject(raw)
-            enabled = json.optBoolean("enabled", true)
-            presetId = json.optString("preset", "default")
-            val out = HapticsSoundCatalog.defaultAssignments().toMutableMap()
-            val a = json.optJSONObject("assignments")
-            if (a != null) {
-                for (action in HapticsSoundCatalog.ACTIONS) {
-                    val o = a.optJSONObject(action.id) ?: continue
-                    out[action.id] = HapticsSoundCatalog.HapticAssignment(
-                        primary = if (o.isNull("p")) null else o.optString("p", ""),
-                        variant = if (o.isNull("v")) null else o.optString("v", ""),
-                        pitch = o.optDouble("pitch", 1.0).toFloat(),
-                        volume = o.optDouble("vol", 1.0).toFloat(),
-                    )
+        val raw = runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_STATE, null)
+        }.getOrNull()
+        if (raw == null) {
+            // First run: start alive with the Aerix Default mapping so every option
+            // has a real sound (None stays available per row).
+            applyPreset(HapticsSoundCatalog.PRESETS.first { it.id == "default" })
+        } else {
+            runCatching {
+                val json = JSONObject(raw)
+                enabled = json.optBoolean("enabled", true)
+                presetId = json.optString("preset", "default")
+                val out = HapticsSoundCatalog.defaultAssignments().toMutableMap()
+                val a = json.optJSONObject("assignments")
+                if (a != null) {
+                    for (action in HapticsSoundCatalog.ACTIONS) {
+                        val o = a.optJSONObject(action.id) ?: continue
+                        out[action.id] = HapticsSoundCatalog.HapticAssignment(
+                            primary = if (o.isNull("p")) null else o.optString("p", ""),
+                            variant = if (o.isNull("v")) null else o.optString("v", ""),
+                            pitch = o.optDouble("pitch", 1.0).toFloat(),
+                            volume = o.optDouble("vol", 1.0).toFloat(),
+                        )
+                    }
                 }
+                assignments = out
             }
-            assignments = out
         }
         rescanCustom(context)
     }

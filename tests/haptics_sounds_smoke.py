@@ -65,6 +65,15 @@ def main() -> int:
        "fun applyPreset(" in store and "fun importCustom(" in store
        and "haptics_custom" in store)
 
+    # ── 4b. Out-of-box + playback correctness (the "no sound" regression) ──
+    ok("first run starts alive with the Aerix Default preset",
+       'if (raw == null)' in store and 'it.id == "default"' in store
+       and "First run: start alive" in store)
+    ok("preview plays after SoundPool finishes loading",
+       "setOnLoadCompleteListener" in screen and "pendingPlay" in screen)
+    ok("preview stages compressed APK assets to a cache file",
+       "haptics_preview_" in screen and "openFd(assetPath)" in screen)
+
     # ── 5. Generator writes the pack entries + rebuild stamp ──
     ok("generator ships sounds + sounds.json",
        "private fun appendHapticsSounds(" in gen

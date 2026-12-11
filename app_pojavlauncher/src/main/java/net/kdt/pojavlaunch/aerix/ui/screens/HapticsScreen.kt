@@ -477,30 +477,78 @@ private class HapticsPreviewPlayer(private val context: Context) {
         .build()
 
     private val cache = HashMap<String, Int>()
+    private val loadedIds = HashSet<Int>()
+    private val pendingPlay = HashSet<Int>()
+
+    init {
+        // SoundPool loads asynchronously: only play once the sample is actually ready.
+        pool.setOnLoadCompleteListener { _, sampleId, status ->
+            if (status == 0) {
+                synchronized(this) {
+                    loadedIds.add(sampleId)
+                    if (pendingPlay.remove(sampleId)) {
+                        pool.play(sampleId, 1f, 1f, 1, 0, 1f)
+                    }
+                }
+            }
+        }
+    }
 
     fun play(id: String?) {
         if (id == null) return
-        runCatching {
-            val soundId = if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
-                val file = File(
-                    AerixHapticsStore.customDir(context),
-                    HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX)) + ".ogg"
-                )
-                cache.getOrPut("file:${file.absolutePath}") {
-                    pool.load(file.absolutePath, 1)
-                }
+        val sampleId = synchronized(this) {
+            cache.getOrPut(sourceKey(id)) { loadSource(id) }
+        }
+        if (sampleId <= 0) return
+        synchronized(this) {
+            if (loadedIds.contains(sampleId)) {
+                pool.play(sampleId, 1f, 1f, 1, 0, 1f)
             } else {
-                cache.getOrPut("asset:$id") {
-                    val afd = context.assets.openFd("aerix/haptics/$id.ogg")
-                    pool.load(afd, 1)
-                }
+                pendingPlay.add(sampleId)
             }
-            pool.play(soundId, 1f, 1f, 1, 0, 1f)
+        }
+    }
+
+    private fun sourceKey(id: String): String = if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
+        val name = HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX)) + ".ogg"
+        "file:$name"
+    } else {
+        "asset:$id"
+    }
+
+    private fun loadSource(id: String): Int {
+        return if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
+            val file = File(
+                AerixHapticsStore.customDir(context),
+                HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX)) + ".ogg"
+            )
+            pool.load(file.absolutePath, 1)
+        } else {
+            val assetPath = "aerix/haptics/$id.ogg"
+            val afd = runCatching { context.assets.openFd(assetPath) }.getOrNull()
+            if (afd != null) {
+                val sampleId = pool.load(afd, 1)
+                runCatching { afd.close() }
+                sampleId
+            } else {
+                // Asset is compressed inside the APK: stage it as a real file first.
+                val staged = File(context.cacheDir, "haptics_preview_$id.ogg")
+                runCatching {
+                    if (!staged.exists() || staged.length() == 0L) {
+                        context.assets.open(assetPath).use { input -> staged.writeBytes(input.readBytes()) }
+                    }
+                }
+                pool.load(staged.absolutePath, 1)
+            }
         }
     }
 
     fun release() {
         runCatching { pool.release() }
-        cache.clear()
+        synchronized(this) {
+            cache.clear()
+            loadedIds.clear()
+            pendingPlay.clear()
+        }
     }
 }
