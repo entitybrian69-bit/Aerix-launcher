@@ -2,7 +2,7 @@ package net.kdt.pojavlaunch.aerix.ui.screens
 
 import android.content.Context
 import android.media.AudioAttributes
-import android.media.SoundPool
+import android.media.MediaPlayer
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
@@ -56,7 +56,8 @@ import java.io.File
 fun HapticsTabContent(activity: FragmentActivity) {
     AerixHapticsStore.init(activity)
 
-    val preview = remember { HapticsPreviewPlayer(activity) }
+    var audioStatus by remember { mutableStateOf("Ready \u2014 tap the test card to hear a sound") }
+    val preview = remember { HapticsPreviewPlayer(activity) { audioStatus = it } }
     DisposableEffect(Unit) {
         onDispose { preview.release() }
     }
@@ -89,6 +90,54 @@ fun HapticsTabContent(activity: FragmentActivity) {
         contentPadding = PaddingValues(bottom = AerixSpacing.xxl),
         verticalArrangement = Arrangement.spacedBy(AerixSpacing.md)
     ) {
+        // Audio self-test: proves the playback chain end to end and explains failures.
+        item {
+            MiraiSettingsCard(position = CardPosition.Single, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { preview.play("s12") }
+                            .padding(all = AerixSpacing.lg),
+                        horizontalArrangement = Arrangement.spacedBy(AerixSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.aerix_ic_play_arrow_filled),
+                            contentDescription = null,
+                            tint = Color.White.copy(alpha = 0.9f)
+                        )
+                        MiraiTitleAndSummary(
+                            title = "Play test sound",
+                            summary = audioStatus,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                AerixHapticsStore.enabled = true
+                                AerixHapticsStore.applyPreset(
+                                    HapticsSoundCatalog.PRESETS.first { it.id == "default" }
+                                )
+                                AerixHapticsStore.save(activity)
+                                audioStatus = "Reset to Aerix Default \u2713 \u2014 now tap Play test sound"
+                            }
+                            .padding(horizontal = AerixSpacing.lg, vertical = AerixSpacing.md),
+                        horizontalArrangement = Arrangement.spacedBy(AerixSpacing.md),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Reset Haptics to defaults",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color.White.copy(alpha = 0.75f),
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                }
+            }
+        }
         item {
             SettingsCardColumn(modifier = Modifier.fillMaxWidth()) {
                 MiraiSwitchSettingsCard(
@@ -467,69 +516,50 @@ private fun SoundPickerList(
 }
 
 /**
- * Streams preview playback of built-in and imported mini sounds.
- *
- * Plays on USAGE_GAME (the media/game volume the player actually has up — the
- * system stream is muted on most phones) and always loads from a real file on
- * disk: SoundPool reads asynchronously and closes-of-asset-fds have been seen to
- * fail silently, so assets are staged to the cache first.
+ * One-shot preview playback via MediaPlayer (the most standard Android path), on the
+ * game/media volume stream. Every play reports a human-readable status line so the
+ * Haptics tab shows exactly what happened instead of failing silently.
  */
-private class HapticsPreviewPlayer(private val context: Context) {
-    private val pool: SoundPool = SoundPool.Builder()
-        .setMaxStreams(4)
-        .setAudioAttributes(
-            AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_GAME)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                .build()
-        )
-        .build()
-
-    private val cache = HashMap<String, Int>()
-    private val loadedIds = HashSet<Int>()
-    private val pendingPlay = HashSet<Int>()
-
-    init {
-        // SoundPool loads asynchronously: only play once the sample is actually ready.
-        pool.setOnLoadCompleteListener { _, sampleId, status ->
-            if (status == 0) {
-                synchronized(this) {
-                    loadedIds.add(sampleId)
-                    if (pendingPlay.remove(sampleId)) {
-                        pool.play(sampleId, 1f, 1f, 1, 0, 1f)
-                    }
-                }
-            }
-        }
-    }
+private class HapticsPreviewPlayer(
+    private val context: Context,
+    private val onStatus: (String) -> Unit
+) {
+    private var current: MediaPlayer? = null
 
     fun play(id: String?) {
         if (id == null) return
-        val sampleId = synchronized(this) {
-            cache.getOrPut(sourceKey(id)) { loadSource(id) }
-        }
-        if (sampleId <= 0) return
-        synchronized(this) {
-            if (loadedIds.contains(sampleId)) {
-                pool.play(sampleId, 1f, 1f, 1, 0, 1f)
-            } else {
-                pendingPlay.add(sampleId)
+        runCatching {
+            val file = resolveFile(id)
+            if (file == null) {
+                onStatus("Could not stage the sound file for $id")
+                return
             }
+            current?.release()
+            val player = MediaPlayer()
+            player.setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_GAME)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                    .build()
+            )
+            player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener { mp ->
+                mp.start()
+                onStatus("Playing $id \u2713 \u2014 if you hear nothing, raise the media volume")
+            }
+            player.setOnErrorListener { _, what, extra ->
+                onStatus("Playback FAILED for $id (error $what/$extra)")
+                true
+            }
+            player.setOnCompletionListener { mp -> mp.release() }
+            player.prepareAsync()
+            current = player
+        }.onFailure {
+            onStatus("Playback FAILED: ${it.javaClass.simpleName}: ${it.message}")
         }
     }
 
-    private fun sourceKey(id: String): String = if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
-        "file:" + HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX))
-    } else {
-        "asset:$id"
-    }
-
-    private fun loadSource(id: String): Int {
-        val file = resolveFile(id) ?: return 0
-        return pool.load(file.absolutePath, 1)
-    }
-
-    /** Everything goes through a plain file: the most reliable SoundPool source. */
+    /** Everything goes through a plain file: the most reliable MediaPlayer source. */
     private fun resolveFile(id: String): File? {
         return if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
             val file = File(
@@ -551,11 +581,7 @@ private class HapticsPreviewPlayer(private val context: Context) {
     }
 
     fun release() {
-        runCatching { pool.release() }
-        synchronized(this) {
-            cache.clear()
-            loadedIds.clear()
-            pendingPlay.clear()
-        }
+        runCatching { current?.release() }
+        current = null
     }
 }
