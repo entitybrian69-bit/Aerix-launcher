@@ -109,6 +109,7 @@ object AerixClientPackGenerator {
         mcVersion: String = "1.16.5"
     ): File {
         AerixClientStore.init(context)
+        AerixHapticsStore.init(context)
         val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
         val zipFile = File(rpDir, PACK_FILE_NAME)
         val packFmt = packFormatForVersion(mcVersion)

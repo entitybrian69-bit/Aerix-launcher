@@ -409,10 +409,10 @@ private fun SoundPickerList(
 ) {
     val entries = remember(customNames) {
         buildList<Pair<String?, String>> {
-            add(null to "None (no sound)")
-            for (s in HapticsSoundCatalog.SOUNDS) add(s.id to s.label)
+            add(Pair<String?, String>(null, "None (no sound)"))
+            for (s in HapticsSoundCatalog.SOUNDS) add(Pair<String?, String>(s.id, s.label))
             for (name in customNames) {
-                add(AerixHapticsStore.customSoundId(name) to name.substringBeforeLast('.'))
+                add(Pair<String?, String>(AerixHapticsStore.customSoundId(name), name.substringBeforeLast('.')))
             }
         }
     }
@@ -422,7 +422,9 @@ private fun SoundPickerList(
         color = Color.White.copy(alpha = 0.65f),
         modifier = Modifier.padding(start = AerixSpacing.lg, top = AerixSpacing.xs, bottom = 2.dp)
     )
-    entries.forEach { (id, label) ->
+    for (entry in entries) {
+        val id = entry.first
+        val label = entry.second
         val selected = id == selectedId
         Row(
             modifier = Modifier
@@ -464,13 +466,20 @@ private fun SoundPickerList(
     }
 }
 
-/** Streams preview playback of built-in and imported mini sounds. */
+/**
+ * Streams preview playback of built-in and imported mini sounds.
+ *
+ * Plays on USAGE_GAME (the media/game volume the player actually has up — the
+ * system stream is muted on most phones) and always loads from a real file on
+ * disk: SoundPool reads asynchronously and closes-of-asset-fds have been seen to
+ * fail silently, so assets are staged to the cache first.
+ */
 private class HapticsPreviewPlayer(private val context: Context) {
     private val pool: SoundPool = SoundPool.Builder()
         .setMaxStreams(4)
         .setAudioAttributes(
             AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setUsage(AudioAttributes.USAGE_GAME)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build()
         )
@@ -510,36 +519,34 @@ private class HapticsPreviewPlayer(private val context: Context) {
     }
 
     private fun sourceKey(id: String): String = if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
-        val name = HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX)) + ".ogg"
-        "file:$name"
+        "file:" + HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX))
     } else {
         "asset:$id"
     }
 
     private fun loadSource(id: String): Int {
+        val file = resolveFile(id) ?: return 0
+        return pool.load(file.absolutePath, 1)
+    }
+
+    /** Everything goes through a plain file: the most reliable SoundPool source. */
+    private fun resolveFile(id: String): File? {
         return if (id.startsWith(HapticsSoundCatalog.CUSTOM_PREFIX)) {
             val file = File(
                 AerixHapticsStore.customDir(context),
                 HapticsSoundCatalog.sanitizeSoundName(id.removePrefix(HapticsSoundCatalog.CUSTOM_PREFIX)) + ".ogg"
             )
-            pool.load(file.absolutePath, 1)
+            file.takeIf { it.isFile && it.length() > 0L }
         } else {
-            val assetPath = "aerix/haptics/$id.ogg"
-            val afd = runCatching { context.assets.openFd(assetPath) }.getOrNull()
-            if (afd != null) {
-                val sampleId = pool.load(afd, 1)
-                runCatching { afd.close() }
-                sampleId
-            } else {
-                // Asset is compressed inside the APK: stage it as a real file first.
-                val staged = File(context.cacheDir, "haptics_preview_$id.ogg")
+            val staged = File(context.cacheDir, "haptics_preview_$id.ogg")
+            if (!staged.exists() || staged.length() == 0L) {
                 runCatching {
-                    if (!staged.exists() || staged.length() == 0L) {
-                        context.assets.open(assetPath).use { input -> staged.writeBytes(input.readBytes()) }
+                    context.assets.open("aerix/haptics/$id.ogg").use { input ->
+                        staged.writeBytes(input.readBytes())
                     }
-                }
-                pool.load(staged.absolutePath, 1)
+                }.onFailure { return null }
             }
+            staged
         }
     }
 

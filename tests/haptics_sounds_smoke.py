@@ -71,8 +71,11 @@ def main() -> int:
        and "First run: start alive" in store)
     ok("preview plays after SoundPool finishes loading",
        "setOnLoadCompleteListener" in screen and "pendingPlay" in screen)
-    ok("preview stages compressed APK assets to a cache file",
-       "haptics_preview_" in screen and "openFd(assetPath)" in screen)
+    ok("preview loads from staged cache files on the game volume stream",
+       "haptics_preview_" in screen and "pool.load(file.absolutePath" in screen
+       and "USAGE_GAME" in screen and "openFd" not in screen)
+    ok("pack builder initializes the haptics store on every path",
+       gen.count("AerixHapticsStore.init(context)") >= 2)
 
     # ── 5. Generator writes the pack entries + rebuild stamp ──
     ok("generator ships sounds + sounds.json",
