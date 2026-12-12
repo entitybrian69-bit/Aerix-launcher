@@ -69,6 +69,8 @@ def main() -> int:
     ok("first run starts alive with the Aerix Default preset",
        'if (raw == null)' in store and 'it.id == "default"' in store
        and "First run: start alive" in store)
+    ok("pre-fix all-None default state is repaired on load",
+       'presetId == "default" && out.values.all { it.primary == null }' in store)
     ok("preview plays after SoundPool finishes loading",
        "setOnLoadCompleteListener" in screen and "pendingPlay" in screen)
     ok("preview loads from staged cache files on the game volume stream",

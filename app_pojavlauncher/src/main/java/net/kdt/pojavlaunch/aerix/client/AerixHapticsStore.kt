@@ -60,6 +60,12 @@ object AerixHapticsStore {
                     }
                 }
                 assignments = out
+                // Repair the "preset=default but every action None" state the pre-fix
+                // build could save — it was a bug signature, not a user choice (an
+                // intentional silent setup saves the Silent PvP preset or a custom map).
+                if (presetId == "default" && out.values.all { it.primary == null }) {
+                    applyPreset(HapticsSoundCatalog.PRESETS.first { it.id == "default" })
+                }
             }
         }
         rescanCustom(context)
