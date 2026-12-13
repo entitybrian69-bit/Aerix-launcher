@@ -7,9 +7,16 @@ name: Release CI
 # A marked push has to touch this file to be seen at all, so each release cuts a
 # one line note here recording what it shipped.
 #
-# RELEASE_MARK=2.6.0
+# RELEASE_MARK=2.6.1
 #
-# Last cut: v2.6.0 - adds the Integrated Game Booster deck in the in-game menu (live performance
+# Last cut: v2.6.1 - ships the client resource-pack v7 refresh (the crystal gear with white shine
+# sweeps, the trident thunder orbit flourish, and the light-gray GUI skin), and removes the Haptics
+# action-sound experiment from the tree entirely: its settings tab, the 21 bundled mini sounds, the
+# custom .ogg import and the sounds.json pack layer are gone, and installs that ran a development
+# build get the split Haptics pack un-installed on the next launch; double-signed permanently so
+# 2.6.0, 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+#
+# Previous cut: v2.6.0 - adds the Integrated Game Booster deck in the in-game menu (live performance
 # ring, Eco/Balanced/Performance/Turbo presets, real CPU pin / GPU clocks / RAM sweep / thermal
 # guard / live touch sensitivity switches, FPS, temperature and frame-time graphs, and a BOOST
 # action that pushes everything at once) and the Performance settings tab (Battery/Performance/
@@ -231,7 +238,6 @@ jobs:
           python3 tests/social_profile_cosmetics_smoke.py
           python3 tests/client_background_smoke.py
           python3 tests/client_pack_art_smoke.py
-          python3 tests/haptics_sounds_smoke.py
           python3 tests/instance_renderer_smoke.py
           python3 tests/vulkan_driver_import_smoke.py
           python3 tests/fastclient_assets_smoke.py
@@ -241,7 +247,7 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_260_smoke.py
+          python3 tests/release_261_smoke.py
           python3 tests/recorder_panel_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
