@@ -124,8 +124,12 @@ object AerixClientInstaller {
         out += ClientModEntry("ferrite-core", "FerriteCore", "Memory optimization")
         out += ClientModEntry("immediatelyfast", "ImmediatelyFast", "Entity & HUD Batching")
         out += ClientModEntry("entityculling", "EntityCulling", "Wall Occlusion FPS")
+        out += ClientModEntry("cull-leaves", "Cull Leaves", "Hidden leaf faces")
+        out += ClientModEntry("moreculling", "More Culling", "Extra view culling")
         out += ClientModEntry("modernfix", "ModernFix", "Loading & memory")
         out += ClientModEntry("krypton", "Krypton", "Fast Netty Stack")
+        out += ClientModEntry("memoryleakfix", "MemoryLeakFix", "Leak fixes")
+        out += ClientModEntry("noisium", "Noisium", "World generation speed")
         if (mcVersion == "1.16.5" || mcVersion == "1.18.2" || mcVersion == "1.19.4") {
             out += ClientModEntry("lazydfu", "LazyDFU", "Startup optimization")
             out += ClientModEntry("starlight", "Starlight", "Lighting Engine")
@@ -227,15 +231,68 @@ object AerixClientInstaller {
                 val modsDir = File(gameDir, "mods").apply { mkdirs() }
                 runCatching { ensureWaveyCapes(modsDir, mcVer) }
                     .onFailure { error -> android.util.Log.w("AerixClient", "Waving cape mod unavailable", error) }
-                if (ClientVersions.supportsPodium(mcVer)) {
-                    runCatching { ensurePodiumAndSodium(modsDir, mcVer) }
-                        .onFailure { error -> android.util.Log.w("AerixClient", "Podium unavailable", error) }
-                }
+            if (ClientVersions.supportsPodium(mcVer)) {
+                runCatching { ensurePodiumAndSodium(modsDir, mcVer) }
+                    .onFailure { error -> android.util.Log.w("AerixClient", "Podium unavailable", error) }
+            }
+            // The curated performance pack rides the same repair pass: memory, loading and culling
+            // optimizations on top of the FPS stack. Skipped for a modpack's own mod set.
+            if (net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.modPackEnabled(context)) {
+                runCatching { ensurePerfPack(modsDir, mcVer) }
+                    .onFailure { error -> android.util.Log.w("AerixClient", "Perf mod pack unavailable", error) }
+            }
             }
         }
         worker.name = "Aerix-ModRepair"
         worker.isDaemon = true
         worker.start()
+    }
+
+    /** The curated performance pack: memory, loading and culling optimizations on top of FPS mods. */
+    private val PERF_PACK = listOf(
+        "ferrite-core" to "FerriteCore",
+        "modernfix" to "ModernFix",
+        "cull-leaves" to "Cull Leaves",
+        "moreculling" to "More Culling",
+        "krypton" to "Krypton",
+        "memoryleakfix" to "MemoryLeakFix",
+        "noisium" to "Noisium"
+    )
+
+    /**
+     * Best-effort install of every pack mod for this Minecraft version. A mod the version has no
+     * build for is skipped silently; one already in the folder is never overwritten. Returns the
+     * display names present afterwards.
+     */
+    fun ensurePerfPack(modsDir: File, mcVersion: String): List<String> {
+        val present = ArrayList<String>()
+        for ((slug, name) in PERF_PACK) {
+            runCatching { ensureModrinthJar(modsDir, slug, mcVersion, 0) }
+            val key = slug.replace("-", "")
+            val installed = modsDir.listFiles()?.any { f ->
+                f.isFile && f.extension.equals("jar", true) &&
+                    f.name.replace("-", "").replace("_", "").lowercase().contains(key)
+            } == true
+            if (installed) present += name
+        }
+        return present
+    }
+
+    /** The Performance tab's "install now" button: targets the installed Aerix Client instance. */
+    @JvmStatic
+    fun installPerfPackNow(context: Context): Result<String> = runCatching {
+        val instances = net.kdt.pojavlaunch.instances.Instances.loadAllInstances()
+        val instance = findInstalledClientInstance(null, instances)
+            ?: error("No Aerix Client instance yet - install the Aerix Client first")
+        val gameDir = instance.gameDirectory.apply { mkdirs() }
+        val modsDir = File(gameDir, "mods").apply { mkdirs() }
+        val mcVer = AerixClientPackGenerator.resolveMcVersionFromInstance(
+            instance.versionId ?: instance.name,
+            AerixClientStore.selectedClientVersion
+        )
+        val present = ensurePerfPack(modsDir, mcVer)
+        if (present.isEmpty()) "No pack build matched Minecraft $mcVer"
+        else "Performance pack ready: " + present.joinToString(", ")
     }
 
     /**

@@ -111,7 +111,7 @@ import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper
 
 /** The pages of the in-game menu. */
-enum class GameMenuPage { MAIN, DOWNLOADS, SOCIALS, WORLD_SHARING, MUSIC }
+enum class GameMenuPage { MAIN, DOWNLOADS, SOCIALS, WORLD_SHARING, MUSIC, BOOSTER }
 
 /** Everything the menu asks the game activity to do. */
 interface GameMenuCallbacks {
@@ -287,6 +287,16 @@ fun GameMenuScreen(
                     onBack = { page = GameMenuPage.MAIN }
                 )
             }
+            GameMenuPage.BOOSTER -> Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = AerixSpacing.mdPlus, vertical = AerixSpacing.sm)
+            ) {
+                GameBoosterScreen(
+                    accent = palette.accent,
+                    onBack = { page = GameMenuPage.MAIN }
+                )
+            }
             GameMenuPage.MAIN -> AnimatedVisibility(
                 visible = shown,
                 enter = fadeIn(tween(140)) + scaleIn(tween(180), initialScale = 0.97f),
@@ -306,7 +316,8 @@ fun GameMenuScreen(
                     onOpenDownloads = { page = GameMenuPage.DOWNLOADS },
                     onOpenSocials = { choosingInviteRecipient = false; page = GameMenuPage.SOCIALS },
                     onOpenWorldSharing = { page = GameMenuPage.WORLD_SHARING },
-                    onOpenMusic = { page = GameMenuPage.MUSIC }
+                    onOpenMusic = { page = GameMenuPage.MUSIC },
+                    onOpenBooster = { page = GameMenuPage.BOOSTER }
                 )
             }
         }
@@ -325,7 +336,8 @@ private fun GameMenuMainPage(
     onOpenDownloads: () -> Unit,
     onOpenSocials: () -> Unit,
     onOpenWorldSharing: () -> Unit,
-    onOpenMusic: () -> Unit
+    onOpenMusic: () -> Unit,
+    onOpenBooster: () -> Unit
 ) {
     BoxWithConstraints(
         modifier = Modifier.fillMaxSize(),
@@ -407,6 +419,15 @@ private fun GameMenuMainPage(
                         compact = compact,
                         height = rowHeight,
                         onClick = { onCloseRequest(); callbacks.onQuickSettings() }
+                    )
+                    // The performance deck, right where the player is already flipping switches.
+                    CompactMenuButton(
+                        label = stringResource(R.string.aerix_ingame_menu_booster),
+                        iconRes = R.drawable.ic_px_speed,
+                        color = palette.accent,
+                        compact = compact,
+                        height = rowHeight,
+                        onClick = onOpenBooster
                     )
                     CompactMenuButton(
                         label = stringResource(R.string.aerix_home_quick_socials),

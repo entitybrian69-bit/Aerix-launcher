@@ -16,7 +16,10 @@ def read(path):
     return path.read_text(encoding='utf-8')
 
 
-# 1. The black strip beside the game: the game window must go edge-to-edge like the launcher's own.
+# 1. The black strip beside the game: the game window must go edge-to-edge like the launcher's own -
+#    AND the "Ignore notch" switch must actually run that policy. A hardcoded `return true` here was
+#    the follow-up complaint: "it doesn't ignore notch when I turn on that" - the setting had no way
+#    to reach the game window. The default stays edge-to-edge; the switch is honored on top of it.
 preferences = read(JAVA / 'prefs/LauncherPreferences.java')
 assert 'public static boolean PREF_IGNORE_NOTCH = true;' in preferences, \
     'the cutout default must be edge-to-edge, not a reserved black strip'
@@ -25,7 +28,24 @@ assert 'DEFAULT_PREF.getBoolean("ignoreNotch", true)' in preferences, \
 game = read(JAVA / 'game/GameActivity.java')
 assert 'protected boolean shouldIgnoreNotch()' in game, 'the game window has to say it ignores the cutout'
 notch = game.split('protected boolean shouldIgnoreNotch()')[1].split('    }')[0]
-assert 'return true;' in notch, 'a reserved cutout is what produced the black band next to the game'
+assert 'LauncherPreferences.PREF_IGNORE_NOTCH' in notch, \
+    'the game must follow the Ignore notch switch instead of answering unconditionally'
+assert 'return true;' not in notch, \
+    'a hardcoded answer is what made the Ignore notch setting look dead in game'
+tools = read(JAVA / 'Tools.java')
+cutout = tools.split('private static void setCutoutMode')[1].split('setLegacyFullscreen')[0]
+assert 'LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS' in cutout, \
+    'ignoring the notch must draw over the cutout on every edge - SHORT_EDGES leaves a long-edge (front camera) black strip'
+assert 'window.setAttributes(layoutParams)' in cutout, \
+    'the cutout mode only takes effect once the attributes are written back to the window'
+settings = read(ROOT / 'app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/ui/screens/SettingsScreen.kt')
+assert 'Tools.setInsetsMode(activity, value, net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_IGNORE_NOTCH)' in settings, \
+    'the fullscreen toggle must pass the notch policy, not the orientation, as the ignoreNotch argument'
+assert 'Tools.setInsetsMode(activity, value, portrait)' not in settings, \
+    'the orientation was being passed as the notch policy'
+bridge = read(JAVA / 'aerix/bridge/PojavSettingsBridge.kt')
+assert 'key == "ignoreNotch"' in bridge and 'Tools.setInsetsMode(context' in bridge, \
+    'flipping the switch must re-apply the cutout policy immediately'
 
 # 2. Aim and the launcher cursor must be two settings, not one with a gate on it.
 #

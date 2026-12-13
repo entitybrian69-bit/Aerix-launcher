@@ -80,12 +80,18 @@ jobs:
           python3 tests/social_profile_cosmetics_smoke.py
           python3 tests/skin_preview_camera_smoke.py
           python3 tests/client_background_smoke.py
+          python3 tests/client_pack_art_smoke.py
           python3 tests/instance_renderer_smoke.py
           python3 tests/renderer_defaults_smoke.py
           python3 tests/fastclient_assets_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
           python3 tests/complaint_fixes_smoke.py
+          python3 tests/fps_263_smoke.py
+          python3 tests/renderer_version_signal_smoke.py
+          python3 tests/skinserver_263_smoke.py
+          python3 tests/game_booster_smoke.py
+          python3 tests/perf_menu_smoke.py
           python3 tests/mouse_cursor_recording_smoke.py
           python3 tests/authlib_263_smoke.py
           python3 tests/font_styles_smoke.py
@@ -116,7 +122,7 @@ jobs:
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_250_smoke.py
+          python3 tests/release_261_smoke.py
           python3 tests/storage_directory_creation_smoke.py
           python3 tests/intro_splash_smoke.py
           python3 tests/flashback_compat_smoke.py
@@ -182,6 +188,7 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             tests/RefreshModeChoiceOfflineTest.kt -d "$RUNNER_TEMP/aerix-refresh-choice.jar"
           java -cp "$RUNNER_TEMP/aerix-refresh-choice.jar:$RUNNER_TEMP/aerix-kotlin/lib/kotlin-stdlib.jar" RefreshModeChoiceOfflineTestKt
+
           "$RUNNER_TEMP/aerix-kotlin/bin/kotlinc" tests/refresh_display_stubs/*.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/DisplayRefreshMode.kt \

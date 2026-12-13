@@ -383,12 +383,52 @@ object AerixSkinServer {
                 }
                 String(buffer, 0, read, Charsets.UTF_8)
             } else ""
-            route(Request(method, path, query, headers, body), client.getOutputStream())
+            route(Request(method, unwrapPassthrough(path), query, headers, body), client.getOutputStream())
         } catch (error: Throwable) {
             Log.w(TAG, "Request failed: ${error.javaClass.simpleName}: ${error.message}")
         } finally {
             runCatching { client.close() }
         }
+    }
+
+    /**
+     * Hosts the authlib-injector's URL-passthrough form maps onto, mirroring the injector's own
+     * domain table (`/https/<host>/<path>` -> `/<alias>/<path>`).
+     */
+    private val passthroughHosts = mapOf(
+        "sessionserver.mojang.com" to "sessionserver",
+        "authserver.mojang.com" to "authserver",
+        "api.mojang.com" to "api",
+        "api.minecraftservices.com" to "minecraftservices",
+        "skins.minecraft.net" to "skins",
+        "textures.minecraft.net" to "textures"
+    )
+
+    /**
+     * Folds the authlib-injector's URL-passthrough shape back onto the plain paths.
+     *
+     * The 26.x-era authlib (7.x) builds its service URLs from the discovery document, whose
+     * endpoints the injector rewrites to `http://<api-root>/https/<upstream-host>/<path>`, and
+     * fetches them with its own HTTP client - the agent's in-process filters never see the
+     * request. Those therefore land on this server still wearing the passthrough prefix, fell
+     * through to the 204 of the offline proxy, and the player showed the default Alex skin on
+     * every 26.x profile lookup while older versions (plain Yggdrasil paths) kept working.
+     * Requests in either shape now reach the same routes.
+     */
+    private fun unwrapPassthrough(path: String): String {
+        if (!path.startsWith("/https/")) return path
+        val rest = path.substring("/https/".length)
+        val slash = rest.indexOf('/')
+        if (slash <= 0) return path
+        val host = rest.substring(0, slash).lowercase()
+        val tail = rest.substring(slash)
+        val alias = passthroughHosts[host] ?: return path
+        // textures.minecraft.net uses /texture/<id> publicly; this server speaks /textures/<id>.
+        if (alias == "textures") {
+            return if (tail.startsWith("/texture/")) "/textures/" + tail.substring("/texture/".length)
+            else "/textures$tail"
+        }
+        return "/$alias$tail"
     }
 
     private fun decodeUrlComponent(raw: String): String =
@@ -494,8 +534,10 @@ object AerixSkinServer {
                 }
             }
 
-            path.startsWith("/textures/") -> {
-                val hash = path.substringAfter("/textures/").substringBefore('.')
+            // /texture/<id> is the shape the 26.x discovery document's getTexture templates use;
+            // /textures/<id> is the shape this server has always published. Both are accepted.
+            path.startsWith("/textures/") || path.startsWith("/texture/") -> {
+                val hash = path.substringAfterLast('/').substringBefore('.')
                 val bytes = textures[hash]
                 Logger.appendToLog("Skin server: texture request served=${bytes != null} (${bytes?.size ?: 0} bytes)")
                 if (bytes != null) respond(output, 200, "image/png", bytes, sendBody)

@@ -35,7 +35,6 @@ package net.kdt.pojavlaunch.aerix.ui.screens
 
 import net.kdt.pojavlaunch.BuildConfig
 import android.content.Intent
-import android.content.res.Configuration
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
@@ -161,6 +160,7 @@ private val settingTabItems = listOf(
     SettingTabItem(AerixNav.TAB_STYLES, R.drawable.aerix_ic_format_paint_outlined, "Styles"),
     SettingTabItem(AerixNav.TAB_RENDERER, R.drawable.aerix_ic_video_settings, "Renderer"),
     SettingTabItem(AerixNav.TAB_GAME, R.drawable.aerix_ic_rocket_launch_filled, "Game"),
+    SettingTabItem(AerixNav.TAB_PERFORMANCE, R.drawable.ic_px_speed, "Performance"),
     SettingTabItem(AerixNav.TAB_JAVA, R.drawable.aerix_ic_java, "Java"),
     SettingTabItem(AerixNav.TAB_WALLPAPERS, R.drawable.aerix_ic_format_paint_outlined, "Wallpapers"),
     SettingTabItem(AerixNav.TAB_LAUNCHER, R.drawable.aerix_ic_setting_launcher, "Launcher"),
@@ -236,6 +236,7 @@ fun SettingsScreen(activity: FragmentActivity, tabKey: String, onTabChanged: (St
                 AerixNav.TAB_STYLES -> FontStylesTab(activity)
                 AerixNav.TAB_RENDERER -> RendererTabContent(activity)
                 AerixNav.TAB_GAME -> GameTabContent(activity)
+                AerixNav.TAB_PERFORMANCE -> PerformanceTabContent(activity)
                 AerixNav.TAB_JAVA -> JavaManageTabContent(activity)
                 AerixNav.TAB_WALLPAPERS -> WallpapersScreen(modifier = Modifier.fillMaxSize())
                 AerixNav.TAB_LAUNCHER -> LauncherTabContent(activity)
@@ -1109,8 +1110,10 @@ private fun LauncherTabContent(activity: FragmentActivity) {
                     checked = AerixPreferences.fullScreen,
                     onCheckedChange = { value ->
                         AerixPreferences.saveFullScreen(value)
-                        val portrait = activity.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
-                        Tools.setInsetsMode(activity, value, portrait)
+                        // The third argument is the notch policy, not the orientation: the window
+                        // must follow the "Ignore notch" switch (screen rotation is irrelevant
+                        // here - a landscape long-edge cutout is exactly what the switch exists for).
+                        Tools.setInsetsMode(activity, value, net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_IGNORE_NOTCH)
                     }
                 )
             }

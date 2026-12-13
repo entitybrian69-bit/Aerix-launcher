@@ -108,3 +108,24 @@ void make_big_core_affine() {
         big_core_affine = true;
     }
 }
+
+/* The JNI entry is Android-only: host-side smoke compiles (gcc tests/affinity_smoke.c
+ * app_pojavlauncher/src/main/jni/affinity.c) must not require a JDK's jni.h. */
+#ifdef __ANDROID__
+
+#include <jni.h>
+
+/**
+ * The game booster's CPU Boost switch, and the launch path behind the bigCoreAffinity preference,
+ * both land here: pin the calling thread to the big-core cluster. Threads it spawns afterwards
+ * inherit the mask, which is why this is called on the game's main thread at launch and again from
+ * the in-game booster.
+ */
+JNIEXPORT jboolean JNICALL
+Java_net_kdt_pojavlaunch_aerix_booster_AerixGameBooster_nativePinBigCores(JNIEnv* env, jclass clazz) {
+    (void)env; (void)clazz;
+    make_big_core_affine();
+    return big_core_affine ? JNI_TRUE : JNI_FALSE;
+}
+
+#endif /* __ANDROID__ */

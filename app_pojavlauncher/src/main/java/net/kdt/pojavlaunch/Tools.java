@@ -337,10 +337,19 @@ public final class Tools {
     private static void setCutoutMode(Window window, boolean ignoreNotch) {
         WindowManager.LayoutParams layoutParams = window.getAttributes();
         if (ignoreNotch) {
-            layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            // The game must extend under the cutout on every edge it sits on. A front camera
+            // beside the game in landscape is a LONG-edge cutout and SHORT_EDGES leaves a black
+            // strip over it; ALWAYS (API 30+) draws over the cutout wherever it is, with
+            // SHORT_EDGES the closest fallback 28-29 has.
+            layoutParams.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
         } else {
             layoutParams.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_NEVER;
         }
+        // The mutated attributes only take effect once they are written back to the window -
+        // without this call the cutout mode never reached the window manager at all.
+        window.setAttributes(layoutParams);
         window.setFlags(WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN, WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN);
     }
 

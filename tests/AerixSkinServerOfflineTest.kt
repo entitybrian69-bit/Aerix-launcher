@@ -68,6 +68,24 @@ fun main() {
     check(URL(skin.get("url").asString).readBytes().contentEquals(png))
     URL("$base/sessionserver/session/minecraft/profile/$uuid").readText()
     check(lookupCount == 1) { "Successful lookup was not cached" }
+    // 26.x-era authlib fetches the discovery document's endpoint templates with its own HTTP
+    // client, so lookups arrive in the authlib-injector's URL-passthrough shape
+    // (/https/<upstream-host>/<path>) instead of the plain Yggdrasil path. They must land on the
+    // same profile data - this is the "offline skin shows as default Alex on the latest version"
+    // bug, where the passthrough form fell through to the offline proxy's 204.
+    val passthrough = JsonParser.parseString(
+        URL("$base/https/sessionserver.mojang.com/session/minecraft/profile/$uuid").readText()
+    ).asJsonObject
+    check(passthrough.get("name").asString == "Alex") { "26.x passthrough profile form was not served" }
+    val prop2 = passthrough.getAsJsonArray("properties")[0].asJsonObject
+    val texture2 = JsonParser.parseString(String(Base64.getDecoder().decode(prop2.get("value").asString))).asJsonObject
+    check(texture2.getAsJsonObject("textures").getAsJsonObject("SKIN").get("url").asString
+        .startsWith("http://127.0.0.1:")) { "passthrough profile must keep serving local textures" }
+    val modern = JsonParser.parseString(
+        URL("$base/https/api.minecraftservices.com/minecraft/profile").readText()
+    ).asJsonObject
+    check(modern.get("name").asString == "Steve") { "26.x passthrough services profile was not served" }
+    check(lookupCount == 1) { "Passthrough profile lookup must reuse the cached shared character" }
     AerixSkinServer.stop()
     lookupName = "WrongName"
     base = launch()

@@ -458,8 +458,14 @@ public class GameRunner {
         net.kdt.pojavlaunch.aerix.bridge.AerixFlashbackBridge.appendLaunchArgs(activity, gamedir, javaArgList);
         // Renderer plugins that pick a compatibility core by game version read this property
         // (Emesis does), so state the version instead of letting them guess from the classpath.
+        // The value must be the *game* version, not the profile id: loader profiles are named
+        // "fabric-loader-0.19.5-26.3" and a core picker that reads the first version-like number
+        // sees the loader's 0.x and boots the pre-1.x compatibility core - which cannot run 26.3
+        // at all, so the chosen renderer "does not work in 26.3". ClientVersions.resolve skips a
+        // loader's 0.x exactly for this and answers "26.3".
         if (versionId != null && !versionId.isEmpty()) {
-            javaArgList.add("-Dpojav.mc.version=" + versionId);
+            String rendererGameVersion = net.kdt.pojavlaunch.aerix.client.ClientVersions.resolve(versionId, versionId);
+            javaArgList.add("-Dpojav.mc.version=" + rendererGameVersion);
             if (activeRenderer instanceof net.kdt.pojavlaunch.aerix.bridge.AerixRendererPlugin
                     || activeRenderer instanceof net.kdt.pojavlaunch.game.renderer.impl.EmesisRenderSpec) {
                 // The same value as an environment variable: a plugin reads /proc/self/cmdline for
@@ -467,8 +473,8 @@ public class GameRunner {
                 // arguments of an in-process VM. Without it the plugin cannot tell which core to
                 // use and falls back to its own default.
                 try {
-                    android.system.Os.setenv("pojav.mc.version", versionId, true);
-                    android.system.Os.setenv("emesis.mc.version", versionId, true);
+                    android.system.Os.setenv("pojav.mc.version", rendererGameVersion, true);
+                    android.system.Os.setenv("emesis.mc.version", rendererGameVersion, true);
                 } catch (android.system.ErrnoException error) {
                     Log.w("GameRunner", "Could not state the game version to the renderer", error);
                 }
@@ -497,6 +503,16 @@ public class GameRunner {
 
         try {
             LaunchDiagnostics.mark(activity, "Starting Java VM (" + runtime.name + ", " + launchMemoryMb + " MB)");
+            // Big-core scheduling: pin the game's main thread - and every thread it spawns - to
+            // the big cores when the player asked for it. The same pin the in-game booster's
+            // CPU Boost switch throws through pojavexec's affinity set.
+            if (net.kdt.pojavlaunch.prefs.LauncherPreferences.PREF_BIG_CORE_AFFINITY) {
+                net.kdt.pojavlaunch.aerix.booster.AerixGameBooster.pinBigCores();
+            }
+            // Performance tuner: declare the game mode to the OS, shedule thermal degradation on
+            // hot devices, and warm shader caches into the page cache before the first frame.
+            net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.rememberContext(activity);
+            net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.applyAtLaunch(activity, instance.getGameDirectory());
             JavaRunner.nativeSetupExit(activity);
             JavaRunner.startJvm(runtime, javaArgList, launchClassPath, mainClass, launchArgs, launchMemoryMb);
         }catch (VMLoadException e) {

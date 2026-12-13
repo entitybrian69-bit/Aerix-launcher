@@ -108,6 +108,8 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     public static TouchCharInput touchCharInput;
     private GameView launcherGLView;
+    private android.os.Handler mPerfResHandler;
+    private Runnable mPerfResTick;
     private static WeakReference<GameCursorView> weakCursor;
     private LoggerView loggerView;
     private DrawerLayout drawerLayout;
@@ -672,10 +674,54 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         PLATFORM.setVisible(true);
         net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameResumed(this);
         net.kdt.pojavlaunch.aerix.music.AerixMusicController.INSTANCE.attach(this);
+        // The launcher's install queue stands aside while the game is on screen, and the adaptive
+        // resolution stepper starts watching frame pacing.
+        net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.setGameActive(true);
+        startAdaptiveResolution();
+    }
+
+    /**
+     * Dynamic resolution against the FPS target: every two seconds the stepper asks what the
+     * frame rate did and nudges the launcher's resolution scale - the same live re-layout the
+     * quick-settings slider performs - within hysteresis bounds, so the game holds its target
+     * instead of dropping frames. The player's own slider value is the baseline it never exceeds.
+     */
+    private void startAdaptiveResolution() {
+        if (!net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.adaptiveResEnabled(this)) return;
+        if (mPerfResHandler == null) mPerfResHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+        net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.adaptiveResStart(LauncherPreferences.PREF_SCALE_FACTOR);
+        if (mPerfResTick == null) {
+            mPerfResTick = new Runnable() {
+                @Override
+                public void run() {
+                    if (mPerfResHandler == null) return;
+                    int fps = net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.sampleFps();
+                    int target = net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.adaptiveResTargetFps(
+                            GameActivity.this);
+                    Float next = net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.adaptiveResTick(fps, target);
+                    if (next != null && launcherGLView != null) {
+                        LauncherPreferences.PREF_SCALE_FACTOR = next;
+                        LauncherPreferences.DEFAULT_PREF.edit()
+                                .putInt("resolutionRatio", Math.round(next * 100f)).apply();
+                        launcherGLView.refreshSize();
+                        if (mHotbarView != null) mHotbarView.onResolutionChanged();
+                    }
+                    mPerfResHandler.postDelayed(this, 2000L);
+                }
+            };
+        }
+        mPerfResHandler.removeCallbacks(mPerfResTick);
+        mPerfResHandler.postDelayed(mPerfResTick, 2000L);
+    }
+
+    private void stopAdaptiveResolution() {
+        if (mPerfResHandler != null && mPerfResTick != null) mPerfResHandler.removeCallbacks(mPerfResTick);
     }
 
     @Override
     protected void onStop() {
+        net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner.setGameActive(false);
+        stopAdaptiveResolution();
         if (mRecorder != null) mRecorder.onGameStopped();
         PLATFORM.setVisible(false);
         net.kdt.pojavlaunch.aerix.discord.AerixDiscordPresence.onGameStopped(this);
@@ -962,13 +1008,14 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     }
 
     /**
-     * The game window is always edge-to-edge. Reserving the cutout produced a black strip next to the
-     * rotated game - the launcher's own window already ignores it for exactly this reason - so the
-     * player no longer has to find the setting to make it go away.
+     * Edge-to-edge by default (the pref defaults to true): reserving the cutout produced a black
+     * strip next to the rotated game. But the "Ignore notch" switch stays the player's call - when
+     * they turn it OFF the game must respect the cutout again, and when they turn it ON the game
+     * must extend under it. A hardcoded answer here is what made the setting look dead in game.
      */
     @Override
     protected boolean shouldIgnoreNotch() {
-        return true;
+        return LauncherPreferences.PREF_IGNORE_NOTCH;
     }
 
     public void openAerixQuickSettings() { openQuickSettings(); }
