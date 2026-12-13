@@ -39,9 +39,9 @@ object AerixClientPackGenerator {
 
     const val PACK_FILE_NAME = "Aerix-Client-Pack.zip"
 
-    /** Sound layer split into its own pack pinned above user packs (sounds.json is per-event, top pack wins). */
-    const val HAPTICS_PACK_FILE_NAME = "Aerix-Haptics.zip"
-    private const val PACK_SCHEMA_REV = "v9_haptics_2026"
+    /** Development-build artifact being un-installed: the old split Haptics sound pack. */
+    private const val LEGACY_HAPTICS_PACK_FILE_NAME = "Aerix-Haptics.zip"
+    private const val PACK_SCHEMA_REV = "v10_client_2026"
     internal const val CLIENT_BACKGROUND_ASSET = "aerix/client_dark_background.webp"
 
     fun packFormatForVersion(mcVersion: String): Int = ClientVersions.format(mcVersion)
@@ -71,8 +71,10 @@ object AerixClientPackGenerator {
      */
     fun ensurePackUpToDate(context: Context, instanceGameDir: File, mcVersion: String) {
         AerixClientStore.init(context)
-        AerixHapticsStore.init(context)
         val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
+        // Un-install the Haptics development-build layer everywhere: its split pack replaced
+        // game action sounds and must not linger on installs that upgrade past it.
+        runCatching { File(rpDir, LEGACY_HAPTICS_PACK_FILE_NAME).delete() }
         val zipFile = File(rpDir, PACK_FILE_NAME)
         val legacyStampFile = File(rpDir, ".aerix_pack_stamp")
         if (legacyStampFile.isFile) runCatching { legacyStampFile.delete() }
@@ -92,21 +94,13 @@ object AerixClientPackGenerator {
             append("totem=").append(AerixClientStore.packCompactTotem).append('|')
             append("pump=").append(AerixClientStore.packNoPumpkinBlur).append('|')
             append("water=").append(AerixClientStore.packClearWater).append('|')
-            append("allDarkGui=1").append('|')
-            append("haptics=").append(AerixHapticsStore.stamp())
+            append("allDarkGui=1")
         }
         val currentStamp = if (stampFile.isFile) runCatching { stampFile.readText().trim() }.getOrDefault("") else ""
         if (!zipFile.isFile || zipFile.length() < 1024L || currentStamp != desiredStamp) {
             buildAndApplyToInstance(context, instanceGameDir, mcVersion)
             runCatching { stampFile.writeText(desiredStamp) }
         } else {
-            // The stamp matched, but the split haptics pack can still be missing or stale
-            // (deleted files, haptics toggled since) — keep it consistent with the store.
-            val hapticsZip = File(rpDir, HAPTICS_PACK_FILE_NAME)
-            val hapticsReady = hapticsZip.isFile && hapticsZip.length() > 1024L
-            if (AerixHapticsStore.enabled != hapticsReady) {
-                buildHapticsPack(context, instanceGameDir, mcVersion)
-            }
             applyClientOptionsTxt(instanceGameDir, mcVersion)
             applySodiumAndModConfigs(instanceGameDir)
             AerixClientCosmetics.syncCapeAssetsToInstance(context, instanceGameDir)
@@ -119,8 +113,8 @@ object AerixClientPackGenerator {
         mcVersion: String = "1.16.5"
     ): File {
         AerixClientStore.init(context)
-        AerixHapticsStore.init(context)
         val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
+        runCatching { File(rpDir, LEGACY_HAPTICS_PACK_FILE_NAME).delete() }
         val zipFile = File(rpDir, PACK_FILE_NAME)
         val packFmt = packFormatForVersion(mcVersion)
         val writtenPaths = HashSet<String>()
@@ -238,47 +232,12 @@ object AerixClientPackGenerator {
                 putBitmap(zos, "assets/minecraft/textures/misc/pumpkinblur.png", pb)
             }
 
-            // 9. Haptics: custom action sounds (21 mini sounds + user imports, per-action mapping).
-            // Also written into the dedicated top-priority Aerix-Haptics.zip below — kept here
-            // as a fallback layer in case the split pack is ever missing.
-            appendHapticsSounds(zos, context, writtenPaths)
         }
 
-        buildHapticsPack(context, instanceGameDir, mcVersion)
         applyClientOptionsTxt(instanceGameDir, mcVersion)
         applySodiumAndModConfigs(instanceGameDir)
         AerixClientCosmetics.syncCapeAssetsToInstance(context, instanceGameDir)
         return zipFile
-    }
-
-    /**
-     * Writes (or removes) the dedicated haptics sound pack. It is registered at the TOP of the
-     * resource-pack stack: `sounds.json` is resolved per event key with the highest-priority pack
-     * winning, so if the haptics layer sat at the bottom, any user pack shipping its own
-     * `sounds.json` would silently shadow every replaced event.
-     */
-    fun buildHapticsPack(context: Context, instanceGameDir: File, mcVersion: String) {
-        val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
-        val zipFile = File(rpDir, HAPTICS_PACK_FILE_NAME)
-        if (!AerixHapticsStore.enabled) {
-            runCatching { zipFile.delete() }
-            return
-        }
-        val packFmt = packFormatForVersion(mcVersion)
-        val writtenPaths = HashSet<String>()
-        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
-            val modernRange = if (packFmt >= 69) ",\n    \"min_format\": [$packFmt, ${ClientVersions.formatMinor(mcVersion)}],\n    \"max_format\": [$packFmt, ${ClientVersions.formatMinor(mcVersion)}]" else ""
-            val mcmeta = """
-                {
-                  "pack": {
-                    "pack_format": $packFmt$modernRange,
-                    "description": "\u00a7c\u2726 Aerix Haptics $mcVersion \u00a78\u00b7 Action Sounds"
-                  }
-                }
-            """.trimIndent()
-            putText(zos, "pack.mcmeta", mcmeta, writtenPaths)
-            appendHapticsSounds(zos, context, writtenPaths)
-        }
     }
 
     /**
@@ -301,12 +260,11 @@ object AerixClientPackGenerator {
             "file/$PACK_FILE_NAME",
             AerixClientStore.installClientResourcePack
         )
-        // Haptics sounds go ABOVE every user pack: a user sounds.json would otherwise
-        // shadow the replaced events (per-event resolution, highest pack wins).
+        // Strip the legacy Haptics pack entry written by development builds.
         map["resourcePacks"] = ResourcePackOptions.mergeTopPack(
             map["resourcePacks"].orEmpty(),
-            "file/$HAPTICS_PACK_FILE_NAME",
-            AerixHapticsStore.enabled
+            "file/$LEGACY_HAPTICS_PACK_FILE_NAME",
+            false
         )
 
         if (!map.containsKey("panoramaScrollSpeed")) map["panoramaScrollSpeed"] = "0.0"
@@ -1352,43 +1310,7 @@ object AerixClientPackGenerator {
         return bmp
     }
 
-    /**
-     * Ships the Haptics custom action sounds into the pack: the 21 built-in mini sounds,
-     * any user-imported `.ogg` files the mapping references, and `sounds.json` with the
-     * per-action replacements (None = silent replacement).
-     */
-    private fun appendHapticsSounds(
-        zos: ZipOutputStream,
-        context: Context,
-        writtenPaths: MutableSet<String>
-    ) {
-        if (!AerixHapticsStore.enabled) return
-        for (sound in HapticsSoundCatalog.SOUNDS) {
-            val outPath = "assets/minecraft/sounds/aerix/haptics/${sound.id}.ogg"
-            if (writtenPaths.contains(outPath)) continue
-            runCatching {
-                context.assets.open("aerix/haptics/${sound.id}.ogg").use { input ->
-                    putBytes(zos, outPath, input.readBytes(), writtenPaths)
-                }
-            }
-        }
-        val customDir = AerixHapticsStore.customDir(context)
-        for (name in AerixHapticsStore.customSoundNames) {
-            val safe = HapticsSoundCatalog.sanitizeSoundName(name) + ".ogg"
-            val outPath = "assets/minecraft/sounds/aerix/haptics_custom/$safe"
-            if (writtenPaths.contains(outPath)) continue
-            val file = File(customDir, name)
-            if (!file.isFile) continue
-            runCatching { putBytes(zos, outPath, file.readBytes(), writtenPaths) }
-        }
-        putText(
-            zos,
-            "assets/minecraft/sounds.json",
-            HapticsSoundCatalog.buildSoundsJson(AerixHapticsStore.assignments),
-            writtenPaths
-        )
-    }
-
+    /** Writes one zip entry, optionally de-duplicated against already-written paths. */
     private fun putBytes(
         zos: ZipOutputStream,
         path: String,
