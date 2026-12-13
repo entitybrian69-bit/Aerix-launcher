@@ -38,7 +38,10 @@ import kotlin.math.roundToInt
 object AerixClientPackGenerator {
 
     const val PACK_FILE_NAME = "Aerix-Client-Pack.zip"
-    private const val PACK_SCHEMA_REV = "v8_haptics_2026"
+
+    /** Sound layer split into its own pack pinned above user packs (sounds.json is per-event, top pack wins). */
+    const val HAPTICS_PACK_FILE_NAME = "Aerix-Haptics.zip"
+    private const val PACK_SCHEMA_REV = "v9_haptics_2026"
     internal const val CLIENT_BACKGROUND_ASSET = "aerix/client_dark_background.webp"
 
     fun packFormatForVersion(mcVersion: String): Int = ClientVersions.format(mcVersion)
@@ -97,6 +100,13 @@ object AerixClientPackGenerator {
             buildAndApplyToInstance(context, instanceGameDir, mcVersion)
             runCatching { stampFile.writeText(desiredStamp) }
         } else {
+            // The stamp matched, but the split haptics pack can still be missing or stale
+            // (deleted files, haptics toggled since) — keep it consistent with the store.
+            val hapticsZip = File(rpDir, HAPTICS_PACK_FILE_NAME)
+            val hapticsReady = hapticsZip.isFile && hapticsZip.length() > 1024L
+            if (AerixHapticsStore.enabled != hapticsReady) {
+                buildHapticsPack(context, instanceGameDir, mcVersion)
+            }
             applyClientOptionsTxt(instanceGameDir, mcVersion)
             applySodiumAndModConfigs(instanceGameDir)
             AerixClientCosmetics.syncCapeAssetsToInstance(context, instanceGameDir)
@@ -228,14 +238,47 @@ object AerixClientPackGenerator {
                 putBitmap(zos, "assets/minecraft/textures/misc/pumpkinblur.png", pb)
             }
 
-            // 9. Haptics: custom action sounds (21 mini sounds + user imports, per-action mapping)
+            // 9. Haptics: custom action sounds (21 mini sounds + user imports, per-action mapping).
+            // Also written into the dedicated top-priority Aerix-Haptics.zip below — kept here
+            // as a fallback layer in case the split pack is ever missing.
             appendHapticsSounds(zos, context, writtenPaths)
         }
 
+        buildHapticsPack(context, instanceGameDir, mcVersion)
         applyClientOptionsTxt(instanceGameDir, mcVersion)
         applySodiumAndModConfigs(instanceGameDir)
         AerixClientCosmetics.syncCapeAssetsToInstance(context, instanceGameDir)
         return zipFile
+    }
+
+    /**
+     * Writes (or removes) the dedicated haptics sound pack. It is registered at the TOP of the
+     * resource-pack stack: `sounds.json` is resolved per event key with the highest-priority pack
+     * winning, so if the haptics layer sat at the bottom, any user pack shipping its own
+     * `sounds.json` would silently shadow every replaced event.
+     */
+    fun buildHapticsPack(context: Context, instanceGameDir: File, mcVersion: String) {
+        val rpDir = File(instanceGameDir, "resourcepacks").apply { mkdirs() }
+        val zipFile = File(rpDir, HAPTICS_PACK_FILE_NAME)
+        if (!AerixHapticsStore.enabled) {
+            runCatching { zipFile.delete() }
+            return
+        }
+        val packFmt = packFormatForVersion(mcVersion)
+        val writtenPaths = HashSet<String>()
+        ZipOutputStream(FileOutputStream(zipFile)).use { zos ->
+            val modernRange = if (packFmt >= 69) ",\n    \"min_format\": [$packFmt, ${ClientVersions.formatMinor(mcVersion)}],\n    \"max_format\": [$packFmt, ${ClientVersions.formatMinor(mcVersion)}]" else ""
+            val mcmeta = """
+                {
+                  "pack": {
+                    "pack_format": $packFmt$modernRange,
+                    "description": "\u00a7c\u2726 Aerix Haptics $mcVersion \u00a78\u00b7 Action Sounds"
+                  }
+                }
+            """.trimIndent()
+            putText(zos, "pack.mcmeta", mcmeta, writtenPaths)
+            appendHapticsSounds(zos, context, writtenPaths)
+        }
     }
 
     /**
@@ -257,6 +300,13 @@ object AerixClientPackGenerator {
             map["resourcePacks"].orEmpty(),
             "file/$PACK_FILE_NAME",
             AerixClientStore.installClientResourcePack
+        )
+        // Haptics sounds go ABOVE every user pack: a user sounds.json would otherwise
+        // shadow the replaced events (per-event resolution, highest pack wins).
+        map["resourcePacks"] = ResourcePackOptions.mergeTopPack(
+            map["resourcePacks"].orEmpty(),
+            "file/$HAPTICS_PACK_FILE_NAME",
+            AerixHapticsStore.enabled
         )
 
         if (!map.containsKey("panoramaScrollSpeed")) map["panoramaScrollSpeed"] = "0.0"

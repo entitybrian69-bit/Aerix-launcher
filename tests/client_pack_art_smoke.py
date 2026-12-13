@@ -30,7 +30,7 @@ def main() -> int:
 
     # ── 0. Schema bump: existing installs must regenerate the pack exactly once ──
     ok("pack schema rev bumped for the current pack generation",
-       'PACK_SCHEMA_REV = "v8_haptics_2026"' in text)
+       'PACK_SCHEMA_REV = "v9_haptics_2026"' in text)
 
     # ── 1. Void-purple diamond & netherite gear (photo-1 style) ──
     ok("isVoidGear covers diamond_/netherite_ tool+armor suffixes",

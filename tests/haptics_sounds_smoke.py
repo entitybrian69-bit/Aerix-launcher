@@ -27,6 +27,7 @@ def main() -> int:
     catalog = (CLIENT / "HapticsSoundCatalog.kt").read_text(encoding="utf-8")
     store = (CLIENT / "AerixHapticsStore.kt").read_text(encoding="utf-8")
     gen = (CLIENT / "AerixClientPackGenerator.kt").read_text(encoding="utf-8")
+    rpo = (REPO / "app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/aerix/resourcepack/ResourcePackOptions.java").read_text(encoding="utf-8")
     screen = (UI / "screens/HapticsScreen.kt").read_text(encoding="utf-8")
     settings = (UI / "screens/SettingsScreen.kt").read_text(encoding="utf-8")
     nav = (UI / "AerixNav.kt").read_text(encoding="utf-8")
@@ -91,7 +92,14 @@ def main() -> int:
     ok("pack rebuild stamp includes the mapping",
        '"haptics="' in gen and "AerixHapticsStore.stamp()" in gen)
     ok("pack schema bumped for the haptics release",
-       'PACK_SCHEMA_REV = "v8_haptics_2026"' in gen)
+       'PACK_SCHEMA_REV = "v9_haptics_2026"' in gen)
+    ok("haptics sound layer is a top-priority split pack",
+       'HAPTICS_PACK_FILE_NAME = "Aerix-Haptics.zip"' in gen
+       and "fun buildHapticsPack(" in gen
+       and "ResourcePackOptions.mergeTopPack(" in gen
+       and "static String mergeTopPack(" in rpo)
+    ok("sounds.json is dual-written (main fallback + top pack)",
+       gen.count("appendHapticsSounds(zos, context, writtenPaths)") >= 2)
 
     # ── 6. The "Haptics" settings tab ──
     ok("nav exposes the haptics tab", 'TAB_HAPTICS = "haptics"' in nav)
