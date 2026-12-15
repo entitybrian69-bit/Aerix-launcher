@@ -67,10 +67,11 @@ import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 @Composable
 private fun ThemePreview(theme: AerixUiTheme, selected: Boolean) {
     val palette = AerixSolidTheme.forTheme(theme)
-    val canvas = palette?.canvas ?: AerixSurface.canvas
-    val panel = palette?.panelRaised ?: AerixSurface.panelRaised
-    val silver = palette?.silver ?: AerixSurface.accentSecondary
-    val text = palette?.textPrimary ?: AerixSurface.textPrimary
+    // DEFAULT previews the original glass look, not whichever solid theme is active.
+    val canvas = palette?.canvas ?: Color(0xFF07131D)
+    val panel = palette?.panelRaised ?: Color(0x80515858)
+    val silver = palette?.silver ?: Color(0xFFC1B5FF)
+    val text = palette?.textPrimary ?: Color(0xFFF1F6FA)
     Box(
         modifier = Modifier
             .size(width = 96.dp, height = 78.dp)

@@ -67,43 +67,47 @@ private fun aerixTypography(family: FontFamily) = Typography(
  * the "Layout transparency" setting, so the scheme has to be assembled on every pass rather than
  * baked once into a top-level property.
  */
-private fun aerixDark(): ColorScheme = darkColorScheme(
-    primary = AerixSurface.accentDefault,
-    onPrimary = AerixSurface.onAccentDefault,
-    primaryContainer = AerixSurface.accentContainerDefault,
-    onPrimaryContainer = AerixSurface.onAccentContainer,
-    secondary = AerixSurface.accentSecondary,
-    onSecondary = AerixSurface.canvas,
-    secondaryContainer = AerixSurface.panelRaised,
-    onSecondaryContainer = AerixSurface.textPrimary,
-    tertiary = AerixSurface.success,
-    onTertiary = AerixSurface.canvas,
-    tertiaryContainer = AerixSurface.panelRaised,
-    onTertiaryContainer = AerixSurface.textPrimary,
-    error = AerixSurface.danger,
-    onError = AerixSurface.canvas,
-    errorContainer = AerixSurface.errorDarkContainer,
-    onErrorContainer = AerixSurface.textPrimary,
-    background = AerixSurface.canvas,
-    onBackground = AerixSurface.textPrimary,
-    surface = AerixSurface.panel,
-    onSurface = AerixSurface.textPrimary,
-    surfaceVariant = AerixSurface.panelRaised,
-    onSurfaceVariant = AerixSurface.textSecondary,
-    outline = AerixSurface.textMuted,
-    outlineVariant = AerixSurface.border,
-    scrim = Color.Black,
-    inverseSurface = AerixSurface.lightTextPrimary,
-    inverseOnSurface = AerixSurface.lightPanel,
-    inversePrimary = AerixSurface.accentLight,
-    surfaceDim = AerixSurface.canvas,
-    surfaceBright = AerixSurface.panelRaised,
-    surfaceContainerLowest = AerixSurface.canvas,
-    surfaceContainerLow = AerixSurface.panelTrack,
-    surfaceContainer = AerixSurface.canvas,
-    surfaceContainerHigh = AerixSurface.panel,
-    surfaceContainerHighest = AerixSurface.panelRaised
-)
+private fun aerixDark(): ColorScheme {
+    // The solid dashboard themes own the scheme's accent: silver, never the stock teal.
+    val solid = AerixSolidTheme.current()
+    return darkColorScheme(
+        primary = solid?.accent ?: AerixSurface.accentDefault,
+        onPrimary = AerixSurface.onAccentDefault,
+        primaryContainer = AerixSurface.accentContainerDefault,
+        onPrimaryContainer = AerixSurface.onAccentContainer,
+        secondary = AerixSurface.accentSecondary,
+        onSecondary = AerixSurface.canvas,
+        secondaryContainer = AerixSurface.panelRaised,
+        onSecondaryContainer = AerixSurface.textPrimary,
+        tertiary = AerixSurface.success,
+        onTertiary = AerixSurface.canvas,
+        tertiaryContainer = AerixSurface.panelRaised,
+        onTertiaryContainer = AerixSurface.textPrimary,
+        error = AerixSurface.danger,
+        onError = AerixSurface.canvas,
+        errorContainer = AerixSurface.errorDarkContainer,
+        onErrorContainer = AerixSurface.textPrimary,
+        background = AerixSurface.canvas,
+        onBackground = AerixSurface.textPrimary,
+        surface = AerixSurface.panel,
+        onSurface = AerixSurface.textPrimary,
+        surfaceVariant = AerixSurface.panelRaised,
+        onSurfaceVariant = AerixSurface.textSecondary,
+        outline = AerixSurface.textMuted,
+        outlineVariant = AerixSurface.border,
+        scrim = Color.Black,
+        inverseSurface = AerixSurface.lightTextPrimary,
+        inverseOnSurface = AerixSurface.lightPanel,
+        inversePrimary = AerixSurface.accentLight,
+        surfaceDim = AerixSurface.canvas,
+        surfaceBright = AerixSurface.panelRaised,
+        surfaceContainerLowest = AerixSurface.canvas,
+        surfaceContainerLow = AerixSurface.panelTrack,
+        surfaceContainer = AerixSurface.canvas,
+        surfaceContainerHigh = AerixSurface.panel,
+        surfaceContainerHighest = AerixSurface.panelRaised
+    )
+}
 
 /**
  * The CUSTOM theme in Zalith builds a full tonal palette through MaterialKolor. The port keeps the
