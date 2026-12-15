@@ -28,9 +28,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 
 object AerixSurface {
-    val canvas = Color(0xFF07131D)
+    val canvas: Color get() = AerixSolidTheme.current()?.canvas ?: Color(0xFF07131D)
 
     /**
      * Scales the alpha of a surface colour by the "Layout transparency" setting.
@@ -52,23 +53,23 @@ object AerixSurface {
     // Plain getters, not @Composable ones, so they stay readable outside composition too. They still
     // pick up the slider live: [glass] reads a snapshot-backed preference, and any read of that
     // during composition subscribes the caller to its changes.
-    val panel: Color get() = glass(Color(0x66343839))
-    val panelRaised: Color get() = glass(Color(0x80515858))
-    val panelTrack: Color get() = glass(Color(0x604A5050))
-    val panelGlassTint: Color get() = glass(Color(0x3D596362))
-    val border = Color(0x78F2F7F5)
-    val borderSoft = Color(0x48F2F7F5)
-    val borderHighlight = Color(0xDDF5FFFA)
-    val glassTint = Color(0xFF7A8582)
-    val glassBlue = Color(0xFF91E9FF)
-    val glassViolet = Color(0xFFB7A9FF)
-    val glassRose = Color(0xFFF3A9D9)
-    val auroraCyan = Color(0xFF37DCEC)
-    val auroraViolet = Color(0xFF7A71F5)
+    val panel: Color get() = AerixSolidTheme.current()?.panel ?: glass(Color(0x66343839))
+    val panelRaised: Color get() = AerixSolidTheme.current()?.panelRaised ?: glass(Color(0x80515858))
+    val panelTrack: Color get() = AerixSolidTheme.current()?.panelTrack ?: glass(Color(0x604A5050))
+    val panelGlassTint: Color get() = AerixSolidTheme.current()?.panelGlassTint ?: glass(Color(0x3D596362))
+    val border: Color get() = AerixSolidTheme.current()?.border ?: Color(0x78F2F7F5)
+    val borderSoft: Color get() = AerixSolidTheme.current()?.borderSoft ?: Color(0x48F2F7F5)
+    val borderHighlight: Color get() = AerixSolidTheme.current()?.borderHighlight ?: Color(0xDDF5FFFA)
+    val glassTint: Color get() = AerixSolidTheme.current()?.glassTint ?: Color(0xFF7A8582)
+    val glassBlue: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFF91E9FF)
+    val glassViolet: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFFB7A9FF)
+    val glassRose: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFFF3A9D9)
+    val auroraCyan: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFF37DCEC)
+    val auroraViolet: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFF7A71F5)
     val glassShadow = Color(0x66000610)
 
     /** Static fallback used to define the built-in Aerix palette and wallpaper presets. */
-    val accentDefault = Color(0xFF8DEFE0)
+    val accentDefault: Color get() = AerixSolidTheme.current()?.accent ?: Color(0xFF8DEFE0)
 
     /** Current launcher accent; UI controls use this instead of a baked-in color. */
     val accent: Color
@@ -77,16 +78,16 @@ object AerixSurface {
         @Composable get() = accent
     val onAction: Color
         @Composable get() = onAccent
-    val accentSecondary = Color(0xFFC1B5FF)
-    val accentGlow = Color(0x668DEFE0)
-    val accentContainerDefault = Color(0x5539C8C1)
+    val accentSecondary: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFFC1B5FF)
+    val accentGlow: Color get() = AerixSolidTheme.current()?.accentGlow ?: Color(0x668DEFE0)
+    val accentContainerDefault: Color get() = AerixSolidTheme.current()?.accentContainer ?: Color(0x5539C8C1)
     val accentContainer: Color
         @Composable get() = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.33f)
-    val onAccentDefault = Color(0xFF06201D)
+    val onAccentDefault: Color get() = AerixSolidTheme.current()?.onAccent ?: Color(0xFF06201D)
     val onAccent: Color
         @Composable get() = MaterialTheme.colorScheme.onPrimary
-    val onAccentContainer = Color(0xFFBDFAF3)
-    val accentLight = Color(0xFF006D73)
+    val onAccentContainer: Color get() = AerixSolidTheme.current()?.onAccentContainer ?: Color(0xFFBDFAF3)
+    val accentLight: Color get() = AerixSolidTheme.current()?.silver ?: Color(0xFF006D73)
     val lightPanel = Color(0xFFFCFEFF)
     val lightTextPrimary = Color(0xFF14212B)
     val errorDarkContainer = Color(0xFF7A2635)
@@ -96,9 +97,9 @@ object AerixSurface {
     val curseForgeBrand = Color(0xFFF16436)
     val shadowSoft = Color(0x3A000000)
     val scrimSoft = Color(0x33000000)
-    val textPrimary = Color(0xFFF1F6FA)
-    val textSecondary = Color(0xFFC8D1CF)
-    val textMuted = Color(0xFF7D909D)
+    val textPrimary: Color get() = AerixSolidTheme.current()?.textPrimary ?: Color(0xFFF1F6FA)
+    val textSecondary: Color get() = AerixSolidTheme.current()?.textSecondary ?: Color(0xFFC8D1CF)
+    val textMuted: Color get() = AerixSolidTheme.current()?.textMuted ?: Color(0xFF7D909D)
     val success = Color(0xFF73E5B0)
     val warning = Color(0xFFFFC777)
     val danger = Color(0xFFFF7189)

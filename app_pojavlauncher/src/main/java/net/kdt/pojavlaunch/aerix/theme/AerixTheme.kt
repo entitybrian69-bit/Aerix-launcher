@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import net.kdt.pojavlaunch.aerix.bridge.AerixColorTheme
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 
 private val defaults = Typography()
 
@@ -123,11 +124,12 @@ private fun customAccentScheme(accent: Color): ColorScheme {
 fun AerixLauncherTheme(content: @Composable () -> Unit) {
     val theme = AerixPreferences.colorTheme
     val custom = AerixPreferences.customColor
+    // Solid dashboard themes own the accent: ignore the color theme and use the solid scheme.
     // aerixDark() reads AerixPreferences.layoutTransparency, so Material's surface roles follow the
     // "Layout transparency" slider the same way the Aerix cards do.
     val scheme = when (theme) {
         AerixColorTheme.AERIX -> aerixDark()
-        AerixColorTheme.CUSTOM -> customAccentScheme(Color(custom))
+        AerixColorTheme.CUSTOM -> if (AerixSolidTheme.isSolid()) aerixDark() else customAccentScheme(Color(custom))
     }
     AerixFonts.initialize(LocalContext.current)
     val fontId = AerixFonts.selectedId

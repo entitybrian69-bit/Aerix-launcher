@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.theme.ThemeMotion
@@ -108,6 +109,11 @@ fun AerixBackground(modifier: Modifier = Modifier, content: @Composable BoxScope
     // the intro owns full hardware video decode bandwidth without contention.
     val motion = ThemeMotion.rememberEnabled() && !net.kdt.pojavlaunch.aerix.ui.AerixIntroState.active
     val animation = animationById(id)
+    // Solid dashboard themes draw a flat canvas, never a wallpaper.
+    if (AerixSolidTheme.isSolid()) {
+        Box(modifier.fillMaxSize().background(AerixSurface.canvas)) { content() }
+        return
+    }
     Box(modifier.fillMaxSize().background(AerixSurface.canvas)) {
         // Footage that ships with the launcher: played straight from the APK, no bitmap involved.
         if (AerixThemeManager.isBundledClipId(id)) {

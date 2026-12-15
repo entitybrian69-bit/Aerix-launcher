@@ -65,6 +65,7 @@ import androidx.compose.ui.res.painterResource
 @Composable
 internal fun FirstRunNotificationPopupHost(activity: FragmentActivity) {
     if (AerixPreferences.notificationPromptShown) return
+    if (!AerixPreferences.uiPromptShown) return
 
     val accent = AerixThemeManager.currentAccent()
     val motion = ThemeMotion.rememberEnabled()
