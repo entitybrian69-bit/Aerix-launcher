@@ -66,6 +66,16 @@ import net.kdt.pojavlaunch.aerix.theme.AerixLayoutDefaults
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
+
+// The solid themes read role ownership in the silver accent; the default glass look keeps
+// the original owner-red / co-owner-blue pairing. Computed at the use sites so it tracks the
+// theme live rather than latching to whatever the palette was when the object first loaded.
+@Composable
+private fun roleColor(member: ContributionMember): Color =
+    if (AerixSolidTheme.isSolid()) {
+        if (member.role == "Owner") AerixSurface.accent else AerixSurface.textSecondary
+    } else member.roleColor
 
 /** One member of the team, as the Contribution page shows them. */
 data class ContributionMember(
@@ -213,7 +223,7 @@ private fun MemberLogo(member: ContributionMember, size: Dp, onClick: () -> Unit
             .size(size)
             .clip(CircleShape)
             .background(AerixSurface.panelRaised)
-            .border(2.dp, member.roleColor.copy(alpha = 0.85f), CircleShape)
+            .border(2.dp, roleColor(member).copy(alpha = 0.85f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .padding(3.dp)
             .clip(CircleShape),
@@ -236,7 +246,7 @@ private fun MemberCard(member: ContributionMember, modifier: Modifier = Modifier
     GlassPanel(
         modifier = modifier,
         radius = AerixRadii.cardLarge,
-        tint = member.roleColor,
+        tint = roleColor(member),
         strength = 0.6f,
         contentPadding = AerixSpacing.smPlus
     ) {
@@ -247,7 +257,7 @@ private fun MemberCard(member: ContributionMember, modifier: Modifier = Modifier
         ) {
             Text(
                 text = member.role,
-                color = member.roleColor,
+                color = roleColor(member),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 1,
@@ -315,7 +325,7 @@ fun ContributionDetailScreen(member: ContributionMember, onBack: () -> Unit) {
                     .size(48.dp)
                     .clip(CircleShape)
                     .background(AerixSurface.panelRaised)
-                    .border(2.dp, member.roleColor.copy(alpha = 0.85f), CircleShape)
+                    .border(2.dp, roleColor(member).copy(alpha = 0.85f), CircleShape)
                     .padding(2.dp)
                     .clip(CircleShape)
             ) {
@@ -340,7 +350,7 @@ fun ContributionDetailScreen(member: ContributionMember, onBack: () -> Unit) {
             GlassPanel(
                 modifier = Modifier.fillMaxWidth(),
                 radius = AerixRadii.cardLarge,
-                tint = member.roleColor,
+                tint = roleColor(member),
                 strength = 0.75f,
                 contentPadding = AerixSpacing.lgPlus
             ) {
@@ -379,7 +389,7 @@ fun ContributionDetailScreen(member: ContributionMember, onBack: () -> Unit) {
                                 .padding(top = AerixSpacing.xsPlus)
                                 .size(7.dp)
                                 .clip(CircleShape)
-                                .background(member.roleColor)
+                                .background(roleColor(member))
                         )
                         Text(
                             text = duty,

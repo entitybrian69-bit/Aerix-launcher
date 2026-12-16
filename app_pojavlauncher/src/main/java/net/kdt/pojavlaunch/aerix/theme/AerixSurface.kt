@@ -53,14 +53,14 @@ object AerixSurface {
     // Plain getters, not @Composable ones, so they stay readable outside composition too. They still
     // pick up the slider live: [glass] reads a snapshot-backed preference, and any read of that
     // during composition subscribes the caller to its changes.
-    // The four panels are the transparency slider's contract: they must keep deriving
+    // The four panels are the transparency slider's contract in the DEFAULT look: they go
     // through glass() so the renderer-tab slider can still fade every card. The solid
-    // themes restyle the canvas, accent and text instead; the translucent panels on a
-    // flat canvas read as matte panels either way.
-    val panel: Color get() = glass(Color(0x66343839))
-    val panelRaised: Color get() = glass(Color(0x80515858))
-    val panelTrack: Color get() = glass(Color(0x604A5050))
-    val panelGlassTint: Color get() = glass(Color(0x3D596362))
+    // themes are matte by design, though — flat graphite fills, no transparency and no
+    // translucency, matching the glass-free panels in the mockups.
+    val panel: Color get() = AerixSolidTheme.current()?.panel ?: glass(Color(0x66343839))
+    val panelRaised: Color get() = AerixSolidTheme.current()?.panelRaised ?: glass(Color(0x80515858))
+    val panelTrack: Color get() = AerixSolidTheme.current()?.panelTrack ?: glass(Color(0x604A5050))
+    val panelGlassTint: Color get() = AerixSolidTheme.current()?.panelGlassTint ?: glass(Color(0x3D596362))
     val border: Color get() = AerixSolidTheme.current()?.border ?: Color(0x78F2F7F5)
     val borderSoft: Color get() = AerixSolidTheme.current()?.borderSoft ?: Color(0x48F2F7F5)
     val borderHighlight: Color get() = AerixSolidTheme.current()?.borderHighlight ?: Color(0xDDF5FFFA)

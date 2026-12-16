@@ -40,6 +40,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 
 /**
  * The animated half of the theme: the accent breathes and selected elements carry a soft glow.
@@ -56,6 +57,8 @@ object ThemeMotion {
      */
     @Composable
     fun rememberEnabled(): Boolean {
+        // The solid dashboard looks are flat by design: no breathing accent, no bloom rings.
+        if (AerixSolidTheme.isSolid()) return false
         val context = LocalContext.current
         val preference = AerixPreferences.themeMotion
         val systemAllows = remember(context) {

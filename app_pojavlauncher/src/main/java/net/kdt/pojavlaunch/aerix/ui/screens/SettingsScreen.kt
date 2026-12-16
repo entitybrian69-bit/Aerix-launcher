@@ -465,7 +465,7 @@ private fun RendererTabContent(activity: FragmentActivity) {
             Text(
                 text = "Renderer plugins: $pluginStatus",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (pluginStatus == "all detected") AerixSurface.textSecondary else Color(0xFFFFC46B)
+                color = if (pluginStatus == "all detected") AerixSurface.textSecondary else AerixSurface.accent
             )
 
             SettingsCardColumn(modifier = Modifier.fillMaxWidth()) {

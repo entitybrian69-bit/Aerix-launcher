@@ -62,6 +62,7 @@ import net.kdt.pojavlaunch.aerix.components.CardPosition
 import net.kdt.pojavlaunch.aerix.components.MiraiIntSliderSettingsCard
 import net.kdt.pojavlaunch.aerix.components.MiraiSwitchSettingsCard
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 import kotlin.math.roundToInt
 
@@ -321,11 +322,15 @@ private fun CursorPreview(modifier: Modifier = Modifier, emphasize: Boolean) {
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(
-                androidx.compose.ui.graphics.Brush.verticalGradient(
-                    listOf(Color(0xFF6FA8DC), Color(0xFF9BC4E2), Color(0xFF6D8F5B), Color(0xFF55743F))
+            .let { m ->
+                // Solid themes go flat: one plain backdrop, no sky gradient.
+                if (AerixSolidTheme.isSolid()) m.background(AerixSurface.panelTrack)
+                else m.background(
+                    androidx.compose.ui.graphics.Brush.verticalGradient(
+                        listOf(Color(0xFF6FA8DC), Color(0xFF9BC4E2), Color(0xFF6D8F5B), Color(0xFF55743F))
+                    )
                 )
-            )
+            }
     ) {
         // A hotbar, because that is where an oversized or too-transparent cursor is noticed.
         Row(
