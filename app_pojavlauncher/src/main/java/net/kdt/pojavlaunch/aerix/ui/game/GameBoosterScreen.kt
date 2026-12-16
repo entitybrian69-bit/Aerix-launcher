@@ -78,6 +78,7 @@ import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.aerix.booster.AerixGameBooster
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 
 /**
