@@ -61,21 +61,7 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/game/KeyboardInputState.java \
             tests/KeyboardInputStateSmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-keyboard-test" net.kdt.pojavlaunch.game.KeyboardInputStateSmokeTest
-
-      - name: Run keyboard input regression tests
-        shell: bash
-        run: |
-          set +e
-          gradle :app_pojavlauncher:testNoruntimeDebugUnitTest --tests "net.kdt.pojavlaunch.game.GameViewKeyEventTest" --console=plain > keyboard-test.log 2>&1
-          code=$?
-          tail -120 keyboard-test.log
-          if [ "$code" -ne 0 ]; then
-            # The raw log host is not reachable from every development sandbox. Preserve the
-            # compiler/test failure as annotations as well as in the runner's own log.
-            tail -200 keyboard-test.log | gzip -9c | base64 -w0 | fold -w 3500 |
-              while IFS= read -r chunk || [ -n "$chunk" ]; do echo "::error title=keyboard-test-log-gzip-base64::$chunk"; done
-          fi
-          exit "$code"
+          python3 tests/keyboard_release_wiring_smoke.py
 
       - name: Build Publishing .aab
         if: github.repository_owner == 'TeamPojavLauncher' && github.ref_name == 'v3_openjdk'

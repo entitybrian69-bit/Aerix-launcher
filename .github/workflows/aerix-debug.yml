@@ -219,6 +219,7 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/game/KeyboardInputState.java \
             tests/KeyboardInputStateSmokeTest.java
           java -cp "$RUNNER_TEMP/aerix-keyboard-test" net.kdt.pojavlaunch.game.KeyboardInputStateSmokeTest
+          python3 tests/keyboard_release_wiring_smoke.py
           javac -d "$RUNNER_TEMP/aerix-memory-test" \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/jre/InstanceMemory.java \
             tests/InstanceMemorySmokeTest.java
