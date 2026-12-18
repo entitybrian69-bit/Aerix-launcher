@@ -69,6 +69,7 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     private final InGameEventProcessor mIngameProcessor = new InGameEventProcessor(this, mSensitivityFactor);
     private final InGUIEventProcessor mInGUIProcessor = new InGUIEventProcessor(this);
+    private final KeyboardInputState mKeyboardInputState = new KeyboardInputState();
     private TouchEventProcessor mCurrentTouchProcessor = mInGUIProcessor;
     private AndroidPointerCapture mPointerCapture;
     /** Last value handed to the cursor view, so this is not a per-event invalidation. */
@@ -177,6 +178,32 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
             noteHardwarePointer(false);
+        } else {
+            // Android may cancel the remaining key-up events while focus is changing. Release the
+            // keys here as well so a driver or overlay cannot leave movement latched in the game.
+            releaseHeldKeys();
+        }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        releaseHeldKeys();
+        super.onDetachedFromWindow();
+    }
+
+    /** Send matching releases for physical keys whose presses reached the current backend. */
+    public void releaseHeldKeys() {
+        int[] heldKeys = mKeyboardInputState.getHeldKeys();
+        if (heldKeys.length == 0) return;
+
+        // Focus loss releases the whole chord, not just the non-modifier keys. Zero modifiers also
+        // prevents a released Shift/Ctrl/Alt from contaminating the remaining release events.
+        CallbackBridge.clearModifiers();
+        for (int keyCode : heldKeys) {
+            boolean accepted = PLATFORM.sendKeyEvent(keyCode, false, 0);
+            // Keep a key tracked if the backend rejected its release so a later lifecycle callback
+            // can retry instead of silently forgetting a potentially held key.
+            mKeyboardInputState.onEventDispatched(keyCode, KeyEvent.ACTION_UP, accepted);
         }
     }
 
@@ -303,24 +330,27 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         if(eventKeycode == KeyEvent.KEYCODE_UNKNOWN) return true;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_UP) return false;
-        if(event.getRepeatCount() != 0) return true;
         int action = event.getAction();
-        if(action == KeyEvent.ACTION_MULTIPLE) return true;
-        // Ignore the cancelled up events. They occur when the user switches layouts.
-        // In accordance with https://developer.android.com/reference/android/view/KeyEvent#FLAG_CANCELED
-        if(action == KeyEvent.ACTION_UP &&
-                (event.getFlags() & KeyEvent.FLAG_CANCELED) != 0) return true;
+        // Repeat suppression applies to presses only. In particular, never discard ACTION_UP just
+        // because FLAG_CANCELED is set: that flag describes the cancelled press, not permission to
+        // leave the corresponding key held in the game.
+        if (!mKeyboardInputState.shouldDispatch(action, event.getRepeatCount())) return true;
+        boolean releasesHeldKey = action == KeyEvent.ACTION_UP
+                && mKeyboardInputState.isHeld(eventKeycode);
+        // A tracked release follows the press's backend path even if a vendor driver attaches
+        // conflicting soft-keyboard, mouse or gamepad metadata to the up event.
 
         //Sometimes, key events comes from SOME keys of the software keyboard
         //Even weirder, is is unknown why a key or another is selected to trigger a keyEvent
-        if((event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == KeyEvent.FLAG_SOFT_KEYBOARD){
+        if(!releasesHeldKey
+                && (event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == KeyEvent.FLAG_SOFT_KEYBOARD){
             if(eventKeycode == KeyEvent.KEYCODE_ENTER) return true; //We already listen to it.
             touchCharInput.dispatchKeyEvent(event);
             return true;
         }
 
         //Sometimes, key events may come from the mouse
-        if(event.getDevice() != null
+        if(!releasesHeldKey && event.getDevice() != null
                 && ( (event.getSource() & InputDevice.SOURCE_MOUSE_RELATIVE) == InputDevice.SOURCE_MOUSE_RELATIVE
                 ||   (event.getSource() & InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE)  ){
 
@@ -330,7 +360,7 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
             }
         }
 
-        if(Gamepad.isGamepadEvent(event)){
+        if(!releasesHeldKey && Gamepad.isGamepadEvent(event)){
             if(Platform.getPlatformGamepad() == null)
                 Platform.createGenericGamepad(event.getDevice(), mCursorView);
             Platform.getPlatformGamepad().sendKeyEvent(event);
@@ -339,8 +369,10 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
         CallbackBridge.setModifiers(event);
         char codepoint = action == KeyEvent.ACTION_DOWN ? (char) event.getUnicodeChar(event.getMetaState()) : 0;
-        if(PLATFORM.sendKeyEvent(eventKeycode, action == KeyEvent.ACTION_DOWN ? 1 : 0, CallbackBridge.getCurrentMods(), codepoint))
-            return true;
+        boolean accepted = PLATFORM.sendKeyEvent(eventKeycode,
+                action == KeyEvent.ACTION_DOWN ? 1 : 0, CallbackBridge.getCurrentMods(), codepoint);
+        mKeyboardInputState.onEventDispatched(eventKeycode, action, accepted);
+        if (accepted) return true;
 
         // Some events will be generated an infinite number of times when no consumed
         return (event.getFlags() & KeyEvent.FLAG_FALLBACK) == KeyEvent.FLAG_FALLBACK;

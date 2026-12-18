@@ -653,6 +653,7 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onPause() {
         mResumedForLaunch = false;
+        if (launcherGLView != null) launcherGLView.releaseHeldKeys();
         if (touchCharInput != null) touchCharInput.setKeyboardState(false);
         ContextExecutor.clearActivity();
         hideGameMenu();
@@ -1133,8 +1134,19 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         if(toastString != 0) Toast.makeText(ctx, toastString, Toast.LENGTH_SHORT).show();
     }
 
+    private boolean isGameInputBlocked() {
+        return (mRecorder != null && mRecorder.isPanelOpen())
+                || (mGameMenuOverlay != null && mGameMenuOverlay.isMenuShown())
+                || (mAerixClientOverlay != null && mAerixClientOverlay.isBlockingModalOpen())
+                || isInEditor;
+    }
+
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // These branches consume keys for their own UI. Release anything the game was still holding
+        // before that happens; otherwise the overlay can swallow W's key-up and leave it moving.
+        if (launcherGLView != null && isGameInputBlocked()) launcherGLView.releaseHeldKeys();
+
         if (mRecorder != null && mRecorder.isPanelOpen()) {
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN

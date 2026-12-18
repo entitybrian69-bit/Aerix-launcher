@@ -53,6 +53,18 @@ jobs:
       - name: Create out directory
         run: mkdir out
 
+      - name: Run keyboard state smoke test
+        run: |
+          mkdir -p "$RUNNER_TEMP/aerix-keyboard-test"
+          javac -d "$RUNNER_TEMP/aerix-keyboard-test" \
+            tests/keyboard_stubs/android/view/KeyEvent.java \
+            app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/game/KeyboardInputState.java \
+            tests/KeyboardInputStateSmokeTest.java
+          java -cp "$RUNNER_TEMP/aerix-keyboard-test" net.kdt.pojavlaunch.game.KeyboardInputStateSmokeTest
+
+      - name: Run keyboard input regression tests
+        run: gradle :app_pojavlauncher:testNoruntimeDebugUnitTest --tests "net.kdt.pojavlaunch.game.GameViewKeyEventTest" --console=plain
+
       - name: Build Publishing .aab
         if: github.repository_owner == 'TeamPojavLauncher' && github.ref_name == 'v3_openjdk'
         run: |

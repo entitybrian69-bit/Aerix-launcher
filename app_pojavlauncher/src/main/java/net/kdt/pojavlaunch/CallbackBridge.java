@@ -74,6 +74,15 @@ public class CallbackBridge {
         CallbackBridge.holdingShift = keyEvent.isShiftPressed();
     }
 
+    /** Clear the launcher-wide chord state when Android takes focus away from the game. */
+    public static void clearModifiers() {
+        holdingAlt = false;
+        holdingCapslock = false;
+        holdingCtrl = false;
+        holdingNumlock = false;
+        holdingShift = false;
+    }
+
     public static void setModifiers(int keyCode, boolean isDown){
         switch (keyCode){
             case KeyEvent.KEYCODE_SHIFT_LEFT:
