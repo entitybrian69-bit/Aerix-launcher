@@ -45,6 +45,11 @@ public class ControlButton extends TextView implements ControlInterface {
     private boolean mHasBitmap;
 
     protected boolean mIsToggled = false;
+    /** True while the last key state sent for this button was "down". */
+    private boolean mKeysSentDown = false;
+    /** Pointer that owns the current press, or -1. Other fingers on the same
+     *  button must neither press again nor release this finger's press. */
+    private int mActivePointerId = -1;
     /** Draws and animates this control's theme. Inert when the control wears none. */
     private final ControlThemePainter mThemePainter = new ControlThemePainter();
 
@@ -209,13 +214,30 @@ public class ControlButton extends TextView implements ControlInterface {
 
         switch (action){
             case MotionEvent.ACTION_DOWN: // 0
-            case MotionEvent.ACTION_POINTER_DOWN: // 5
+                mActivePointerId = event.getPointerId(event.getActionIndex());
                 handlePressed();
+                break;
+            case MotionEvent.ACTION_POINTER_DOWN: // 5
+                // A second finger landing on an already pressed button is not a
+                // new press: the first finger owns this button until it lifts.
+                // Pressing again here would send a duplicate key-down, and
+                // releasing when this finger lifts would cut the first
+                // finger's hold short.
+                if (mActivePointerId == -1) {
+                    mActivePointerId = event.getPointerId(event.getActionIndex());
+                    handlePressed();
+                }
                 break;
             case MotionEvent.ACTION_UP: // 1
             case MotionEvent.ACTION_CANCEL: // 3
-            case MotionEvent.ACTION_POINTER_UP: // 6
+                mActivePointerId = -1;
                 handleReleased();
+                break;
+            case MotionEvent.ACTION_POINTER_UP: // 6
+                if (event.getPointerId(event.getActionIndex()) == mActivePointerId) {
+                    mActivePointerId = -1;
+                    handleReleased();
+                }
                 break;
             default:
                 return false;
@@ -240,8 +262,10 @@ public class ControlButton extends TextView implements ControlInterface {
 
     public void sendKeyPresses(boolean isDown){
         setActivated(isDown);
+        boolean sentKey = false;
         for(int keycode : mProperties.keycodes){
             if(keycode >= KeyEvent.KEYCODE_UNKNOWN){
+                sentKey = true;
                 CallbackBridge.setModifiers(keycode, isDown);
                 int modifiers = CallbackBridge.getCurrentMods();
                 PLATFORM.sendKeyEvent(keycode, isDown ? 1 : 0, modifiers);
@@ -250,6 +274,44 @@ public class ControlButton extends TextView implements ControlInterface {
                 sendSpecialKey(keycode, isDown);
             }
         }
+        if (sentKey) mKeysSentDown = isDown;
+    }
+
+    /**
+     * Release this button's keys if they are currently down. Used when the
+     * button is hidden or detached mid-press (grab state flip, layout reload,
+     * editor removal): in those cases no up/cancel touch event can be relied
+     * on, and a toggle button left down would stay down in the game with no
+     * visible control left to lift it. For a plain button this only fires
+     * while a finger is (or was) on it; a toggled-on button keeps its key down
+     * while merely hidden and is only released here when truly going away -
+     * see {@link #setVisible(boolean)}.
+     */
+    @Override
+    public void releaseHeldKeys() {
+        if (!mKeysSentDown) return;
+        mKeysSentDown = false;
+        mActivePointerId = -1;
+        if (mProperties != null && mProperties.isToggle) mIsToggled = false;
+        sendKeyPresses(false);
+    }
+
+    @Override
+    public void setVisible(boolean isVisible) {
+        // Hidden mid-press (grab flip, controls toggled away with a finger still
+        // down): release a plain press now, because the touch stream may end
+        // without an up. A toggled-on button is holding its key on purpose and
+        // still shows that state when it comes back, so leave it alone.
+        if (!isVisible && mProperties != null && !mProperties.isToggle) releaseHeldKeys();
+        ControlInterface.super.setVisible(isVisible);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        // Removed from the layout (reload, editor delete): nothing will send
+        // the matching key-up for a press in flight, toggle included.
+        releaseHeldKeys();
+        super.onDetachedFromWindow();
     }
 
     private void sendSpecialKey(int keycode, boolean isDown){

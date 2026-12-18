@@ -13,6 +13,7 @@ import static net.kdt.pojavlaunch.game.platform.Platform.PLATFORM;
 
 import android.annotation.SuppressLint;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 
 import net.kdt.pojavlaunch.Tools;
@@ -38,6 +39,8 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
     private ControlJoystickData mControlData;
     private int mLastDirectionInt = GamepadJoystick.DIRECTION_NONE;
     private int mCurrentDirectionInt = GamepadJoystick.DIRECTION_NONE;
+    /** True while the forward-lock key (sprint) is being sent down by this joystick. */
+    private boolean mForwardLockDown = false;
     public ControlJoystick(ControlLayout parent, ControlJoystickData data) {
         super(parent.getContext());
         init(data, parent);
@@ -74,6 +77,7 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
 
             @Override
             public void onForwardLock(boolean isLocked) {
+                mForwardLockDown = isLocked;
                 sendInput(mControlData.forwardLockKeycodes == null ? mDirectionForwardLock : mControlData.forwardLockKeycodes, isLocked);
             }
         });
@@ -118,6 +122,49 @@ public class ControlJoystick extends JoystickView implements ControlInterface {
 
     @Override
     public void handleReleased() {/*STUB since non swipeable*/}
+
+    /**
+     * Release the direction (and forward-lock) keys this joystick currently
+     * holds down. JoystickView re-centers and reports strength 0 on a normal
+     * lift, which releases through the move listener - but it has no
+     * ACTION_CANCEL handling at all, and a canceled stream (parent intercept,
+     * system gesture, view hidden/removed mid-press) left the last direction
+     * pressed in the game indefinitely. Every exit path funnels through here.
+     */
+    @Override
+    public void releaseHeldKeys() {
+        if (mCurrentDirectionInt != DIRECTION_NONE) {
+            sendDirectionalKeycode(mCurrentDirectionInt, false);
+            mCurrentDirectionInt = DIRECTION_NONE;
+            mLastDirectionInt = DIRECTION_NONE;
+        }
+        if (mForwardLockDown) {
+            mForwardLockDown = false;
+            sendInput(mControlData.forwardLockKeycodes == null ? mDirectionForwardLock : mControlData.forwardLockKeycodes, false);
+        }
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent event) {
+        boolean handled = super.onTouchEvent(event);
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            releaseHeldKeys();
+        }
+        return handled;
+    }
+
+    @Override
+    public void setVisible(boolean isVisible) {
+        if (!isVisible) releaseHeldKeys();
+        ControlInterface.super.setVisible(isVisible);
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        releaseHeldKeys();
+        super.onDetachedFromWindow();
+    }
 
 
     @Override

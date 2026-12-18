@@ -35,17 +35,21 @@ public class DummyBackend implements PlatformBackend {
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods, char codepoint) {
+        // Mirror into the tracker like the real backends: keys pressed before a
+        // real backend exists are still released (through the then-current
+        // backend) when one is swapped in.
+        net.kdt.pojavlaunch.game.platform.Platform.pressedKeyTracker().onKeyEvent(key, state != 0);
         return true;
     }
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods) {
-        return true;
+        return sendKeyEvent(key, state, mods, (char) 0);
     }
 
     @Override
     public boolean sendKeyEvent(int key, boolean state, int mods) {
-        return true;
+        return sendKeyEvent(key, state ? 1 : 0, mods, (char) 0);
     }
 
     @Override

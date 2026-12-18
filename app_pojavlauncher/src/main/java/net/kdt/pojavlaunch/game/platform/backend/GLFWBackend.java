@@ -98,20 +98,31 @@ public class GLFWBackend implements PlatformBackend {
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods, char codepoint) {
-        net.kdt.pojavlaunch.aerix.client.AerixClientInputBridge.onKeyEvent(key, state != 0);
-        return GLFW.sendRawKeyEvent(key, state, mods, codepoint);
+        boolean isDown = state != 0;
+        Platform.pressedKeyTracker().onKeyEvent(key, isDown);
+        net.kdt.pojavlaunch.aerix.client.AerixClientInputBridge.onKeyEvent(key, isDown);
+        boolean sent = GLFW.sendRawKeyEvent(key, state, mods, codepoint);
+        if (!isDown) {
+            // Send every release twice. The native input queue is double-buffered
+            // (512 slots a side, flipped once per window poll) and a push that
+            // straddles the flip can be overwritten before the poll reads it -
+            // the event simply never arrives, DOWN included in the game forever.
+            // A second release costs one queue slot, and GLFW discards a release
+            // for a key that is already up without firing a callback, so a key
+            // whose first release did land sees no difference at all.
+            GLFW.sendRawKeyEvent(key, state, mods, (char) 0);
+        }
+        return sent;
     }
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods) {
-        net.kdt.pojavlaunch.aerix.client.AerixClientInputBridge.onKeyEvent(key, state != 0);
-        return GLFW.sendRawKeyEvent(key, state, mods, (char) 0);
+        return sendKeyEvent(key, state, mods, (char) 0);
     }
 
     @Override
     public boolean sendKeyEvent(int key, boolean state, int mods) {
-        net.kdt.pojavlaunch.aerix.client.AerixClientInputBridge.onKeyEvent(key, state);
-        return GLFW.sendRawKeyEvent(key, state ? 1 : 0, mods, (char) 0);
+        return sendKeyEvent(key, state ? 1 : 0, mods, (char) 0);
     }
 
     @Override

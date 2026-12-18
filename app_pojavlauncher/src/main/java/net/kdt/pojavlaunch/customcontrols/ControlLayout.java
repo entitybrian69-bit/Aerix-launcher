@@ -241,6 +241,9 @@ public class ControlLayout extends FrameLayout {
 
 	private void removeAllButtons() {
 		for(ControlInterface button : getButtonChildren()){
+			// A removed button can never send its key-up: release whatever it
+			// is currently holding down in the game before it goes away.
+			button.releaseHeldKeys();
 			removeView(button.getControlView());
 		}
 

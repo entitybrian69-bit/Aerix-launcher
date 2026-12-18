@@ -8,6 +8,7 @@ import android.view.InputDevice;
 import android.view.Surface;
 import android.view.View;
 
+import net.kdt.pojavlaunch.CallbackBridge;
 import net.kdt.pojavlaunch.awt.AWTBridge;
 import net.kdt.pojavlaunch.game.GameView;
 import net.kdt.pojavlaunch.game.GameActivity;
@@ -24,6 +25,7 @@ import net.kdt.pojavlaunch.game.platform.backend.SDLBackend;
 import net.kdt.pojavlaunch.game.platform.clipboard.AndroidClipboard;
 import net.kdt.pojavlaunch.game.platform.cursor.PlatformCursor;
 import net.kdt.pojavlaunch.game.platform.cursor.PlatformCursorImplementor;
+import net.kdt.pojavlaunch.game.platform.input.PressedKeyTracker;
 import net.kdt.pojavlaunch.game.platform.input.PlatformGamepad;
 import net.kdt.pojavlaunch.game.platform.input.PlatformGrabListener;
 import net.kdt.pojavlaunch.game.platform.input.gamepad.GLFWGamepad;
@@ -56,6 +58,12 @@ public class Platform {
     private static AndroidClipboard mClipboard;
     private static GameView mHostView;
     private static RemapperManager mInputManager;
+    /**
+     * Every key the game has been told is down. Backends mirror their sends here
+     * (see {@link PressedKeyTracker}); it is what lets a lost key-up be repaired
+     * instead of leaving the key registered as held in the game forever.
+     */
+    private static final PressedKeyTracker PRESSED_KEYS = new PressedKeyTracker();
 
     /**
      * Initialize Platform, set platform implementations' init callbacks and fire early initializers
@@ -121,6 +129,49 @@ public class Platform {
                 listener.onGrabState(grabbing);
             }
         });
+    }
+
+    /**
+     * The pressed-key bookkeeping every backend mirrors its key sends into.
+     * Backend implementations call {@link PressedKeyTracker#onKeyEvent} for
+     * each event they forward to the game; input layers only read it through
+     * {@link #isKeyPressed(int)} / {@link #releaseAllPressedKeys()}.
+     */
+    public static PressedKeyTracker pressedKeyTracker() {
+        return PRESSED_KEYS;
+    }
+
+    /**
+     * Whether the game has been told this key is currently down (and no release
+     * for it has been sent since).
+     */
+    public static boolean isKeyPressed(int keyCode) {
+        return PRESSED_KEYS.isPressed(keyCode);
+    }
+
+    /**
+     * Send a release for every key the game still believes is held, and forget
+     * the held modifiers. Call this whenever the physical key-ups may no longer
+     * reach us - window focus lost to a popup or another window, the activity
+     * paused, the game view detached - because without it the game keeps the
+     * last held key (usually a movement key) down indefinitely. A no-op when
+     * nothing is held, so it is safe to call on every such transition.
+     */
+    public static void releaseAllPressedKeys() {
+        int[] keys = PRESSED_KEYS.drainAll();
+        if (keys.length == 0) return;
+        int mods = 0;
+        try {
+            mods = CallbackBridge.getCurrentMods();
+        } catch (Throwable ignored) { }
+        for (int key : keys) {
+            try {
+                PLATFORM.sendKeyEvent(key, false, mods);
+            } catch (Throwable ignored) { }
+        }
+        try {
+            CallbackBridge.clearModifiers();
+        } catch (Throwable ignored) { }
     }
 
     /**
@@ -293,6 +344,9 @@ public class Platform {
      */
     public static void setPlatformLibrary(PlatformBackend backend) {
         synchronized (SURFACE_LOCK) {
+            // The outgoing backend is about to go away; release through it first
+            // so its key state is not carried into a backend that never saw the downs.
+            releaseAllPressedKeys();
             if(PLATFORM != null) PLATFORM.surfaceDestroyed();
             PLATFORM = backend;
             // To be picked by platform library

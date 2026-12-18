@@ -42,17 +42,18 @@ public class AWTBackend implements PlatformBackend {
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods, char codepoint) {
+        Platform.pressedKeyTracker().onKeyEvent(key, state != 0);
         return AWTBridge.nativeSendKeyEvent(key, state, mods, codepoint);
     }
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods) {
-        return AWTBridge.nativeSendKeyEvent(key, state, mods, 0);
+        return sendKeyEvent(key, state, mods, (char) 0);
     }
 
     @Override
     public boolean sendKeyEvent(int key, boolean state, int mods) {
-        return AWTBridge.nativeSendKeyEvent(key, state ? 1 : 0, mods, 0);
+        return sendKeyEvent(key, state ? 1 : 0, mods, (char) 0);
     }
 
     @Override

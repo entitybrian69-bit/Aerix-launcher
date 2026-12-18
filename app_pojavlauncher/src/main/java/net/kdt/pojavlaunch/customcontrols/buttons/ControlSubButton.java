@@ -31,7 +31,10 @@ public class ControlSubButton extends ControlButton {
 
     @Override
     public void setVisible(boolean isVisible) {
-        // STUB, visibility handled by the ControlDrawer
+        // STUB, visibility handled by the ControlDrawer - but a plain press
+        // must still be released if the drawer hides this button mid-press,
+        // or its key stays down in the game with no up ever coming.
+        if (!isVisible && mProperties != null && !mProperties.isToggle) releaseHeldKeys();
         //setVisibility(isVisible ? VISIBLE : (!mProperties.isHideable && parentDrawer.getVisibility() == GONE) ? VISIBLE : View.GONE);
     }
 

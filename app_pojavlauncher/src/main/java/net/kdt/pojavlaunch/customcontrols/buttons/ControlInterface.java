@@ -67,6 +67,15 @@ public interface ControlInterface extends View.OnLongClickListener, PlatformGrab
     void handleReleased();
 
     /**
+     * Release any key this control currently holds down in the game. Called when
+     * the control is about to be hidden or removed mid-press, where no further
+     * touch event (up/cancel) can be relied on to arrive - without it the game
+     * keeps the control's key pressed indefinitely. The default does nothing;
+     * implementations that send keys override it.
+     */
+    default void releaseHeldKeys() {}
+
+    /**
      * Load the values and hide non useful forms
      */
     void loadEditValues(EditControlSideDialog editControlDialog);

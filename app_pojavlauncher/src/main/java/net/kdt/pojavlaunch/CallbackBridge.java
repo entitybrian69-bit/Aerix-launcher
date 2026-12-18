@@ -74,6 +74,19 @@ public class CallbackBridge {
         CallbackBridge.holdingShift = keyEvent.isShiftPressed();
     }
 
+    /**
+     * Forget every held modifier. Used when all pressed keys are force-released
+     * (focus loss, pause): the matching modifier key-ups may never be delivered,
+     * and a stuck shift/ctrl would sneak, sprint or corrupt every later key.
+     */
+    public static void clearModifiers() {
+        holdingAlt = false;
+        holdingCapslock = false;
+        holdingCtrl = false;
+        holdingNumlock = false;
+        holdingShift = false;
+    }
+
     public static void setModifiers(int keyCode, boolean isDown){
         switch (keyCode){
             case KeyEvent.KEYCODE_SHIFT_LEFT:

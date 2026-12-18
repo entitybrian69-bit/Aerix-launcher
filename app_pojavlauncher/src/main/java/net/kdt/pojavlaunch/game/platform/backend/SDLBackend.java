@@ -95,7 +95,9 @@ public class SDLBackend implements PlatformBackend {
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods, char codepoint) {
-        if (state == 1) {
+        boolean isDown = state == 1;
+        Platform.pressedKeyTracker().onKeyEvent(key, isDown);
+        if (isDown) {
             if (codepoint != 0) SDLInputConnection.nativeCommitText(String.valueOf(codepoint), 0);
             return SDLActivity.onNativeKeyDown(key);
         } else return SDLActivity.onNativeKeyUp(key);
@@ -103,14 +105,12 @@ public class SDLBackend implements PlatformBackend {
 
     @Override
     public boolean sendKeyEvent(int key, int state, int mods) {
-        if (state == 1) return SDLActivity.onNativeKeyDown(key);
-        else return SDLActivity.onNativeKeyUp(key);
+        return sendKeyEvent(key, state, mods, (char) 0);
     }
 
     @Override
     public boolean sendKeyEvent(int key, boolean state, int mods) {
-        if (state) return SDLActivity.onNativeKeyDown(key);
-        else return SDLActivity.onNativeKeyUp(key);
+        return sendKeyEvent(key, state ? 1 : 0, mods, (char) 0);
     }
 
     @Override

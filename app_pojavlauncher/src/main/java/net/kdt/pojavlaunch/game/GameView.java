@@ -177,6 +177,12 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
             noteHardwarePointer(false);
+        } else {
+            // A key held while focus went elsewhere (system popup, shade,
+            // another window) may never deliver its ACTION_UP to this window.
+            // Release everything the game still has down instead of letting
+            // the character keep moving on return.
+            Platform.releaseAllPressedKeys();
         }
     }
 
@@ -303,17 +309,29 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         if(eventKeycode == KeyEvent.KEYCODE_UNKNOWN) return true;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_UP) return false;
-        if(event.getRepeatCount() != 0) return true;
         int action = event.getAction();
+        // Auto-repeat only ever arrives as ACTION_DOWN for a key already held,
+        // so repeats are filtered on DOWN alone. Filtering on the repeat count
+        // first could swallow an ACTION_UP from a keyboard/remapper that tags
+        // the up with the held count - and then nothing would ever release
+        // the key in the game.
+        if(action == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0) return true;
         if(action == KeyEvent.ACTION_MULTIPLE) return true;
-        // Ignore the cancelled up events. They occur when the user switches layouts.
-        // In accordance with https://developer.android.com/reference/android/view/KeyEvent#FLAG_CANCELED
-        if(action == KeyEvent.ACTION_UP &&
-                (event.getFlags() & KeyEvent.FLAG_CANCELED) != 0) return true;
+        // Cancelled ACTION_UP events are forwarded like any other up.
+        // FLAG_CANCELED is set on the up when the press sequence is interrupted
+        // (keyboard layout switch, IME swap, focus change) - exactly the quick
+        // tap circumstances where this up may be the last chance to release a
+        // key whose DOWN already reached the game. Dropping it left the key
+        // registering as held until the same key happened to be pressed again.
 
         //Sometimes, key events comes from SOME keys of the software keyboard
         //Even weirder, is is unknown why a key or another is selected to trigger a keyEvent
-        if((event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == KeyEvent.FLAG_SOFT_KEYBOARD){
+        // A release for a key the game still has down always goes to the game,
+        // even if this particular event was flagged as coming from a soft
+        // keyboard: the matching down may have arrived through a path the
+        // game did see, and swallowing the up would stick the key.
+        boolean releaseOfHeldKey = action == KeyEvent.ACTION_UP && Platform.isKeyPressed(eventKeycode);
+        if((event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == KeyEvent.FLAG_SOFT_KEYBOARD && !releaseOfHeldKey){
             if(eventKeycode == KeyEvent.KEYCODE_ENTER) return true; //We already listen to it.
             touchCharInput.dispatchKeyEvent(event);
             return true;
@@ -540,6 +558,9 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     @Override
     protected void onDetachedFromWindow() {
+        // No further key events will reach this view; release whatever the
+        // game still has down (see onWindowFocusChanged).
+        Platform.releaseAllPressedKeys();
         releaseSurfaceTee();
         super.onDetachedFromWindow();
     }

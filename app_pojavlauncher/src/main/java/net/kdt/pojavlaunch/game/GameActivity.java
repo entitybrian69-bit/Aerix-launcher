@@ -653,6 +653,10 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     protected void onPause() {
         mResumedForLaunch = false;
+        // The game is going to the background: any key still held (movement
+        // included) may never see its physical release while paused, and would
+        // otherwise still be down when the player comes back.
+        Platform.releaseAllPressedKeys();
         if (touchCharInput != null) touchCharInput.setKeyboardState(false);
         ContextExecutor.clearActivity();
         hideGameMenu();
@@ -1135,6 +1139,20 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // A key we already told the game is down must always get its release,
+        // even when a modal, the recorder panel or the control editor has since
+        // taken over the keys and would otherwise swallow every event it does
+        // not care about. Without this, tapping a key and opening a panel with
+        // the other hand/finger before lifting leaves the key held in the game.
+        // BACK is excluded: the branches below give its release modal meaning
+        // (dismiss keyboard / navigate back), which must not be pre-empted here.
+        if (launcherGLView != null
+                && event.getAction() == KeyEvent.ACTION_UP
+                && event.getKeyCode() != KeyEvent.KEYCODE_BACK
+                && Platform.isKeyPressed(event.getKeyCode())) {
+            launcherGLView.processKeyEvent(event);
+            return true;
+        }
         if (mRecorder != null && mRecorder.isPanelOpen()) {
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
