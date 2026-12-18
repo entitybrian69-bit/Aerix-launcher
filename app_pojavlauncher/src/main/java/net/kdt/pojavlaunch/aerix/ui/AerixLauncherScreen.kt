@@ -114,6 +114,7 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
     AerixNav.init()
     val introPlaying = AerixIntroState.active
     if (!introPlaying) {
+        net.kdt.pojavlaunch.aerix.ui.screens.FirstRunUiPickerHost()
         net.kdt.pojavlaunch.aerix.ui.screens.FirstRunNotificationPopupHost(activity)
         net.kdt.pojavlaunch.aerix.ui.screens.LauncherUpdateNoticeHost(activity)
     }
@@ -149,8 +150,9 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
     val guideRegistry = remember { GuideRegistry() }
     val guideSteps = rememberGuideSteps()
     val notificationPromptAnswered = AerixPreferences.notificationPromptShown
-    LaunchedEffect(notificationPromptAnswered, introPlaying) {
-        if (introPlaying || !notificationPromptAnswered) return@LaunchedEffect
+    val uiPromptAnswered = AerixPreferences.uiPromptShown
+    LaunchedEffect(notificationPromptAnswered, uiPromptAnswered, introPlaying) {
+        if (introPlaying || !uiPromptAnswered || !notificationPromptAnswered) return@LaunchedEffect
         AerixGuideState.startOnFirstRun()
         // The steps highlight things on the home page, so the tour brings you there rather than
         // starting on whichever section the launcher was left on.

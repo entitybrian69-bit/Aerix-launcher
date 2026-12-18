@@ -35,6 +35,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import net.kdt.pojavlaunch.aerix.bridge.AerixColorTheme
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import java.io.File
 import android.graphics.Color as AndroidColor
 
@@ -126,15 +127,21 @@ object AerixThemeManager {
     }
 
     @Composable
-    fun currentAccent(): Color = if (AerixPreferences.colorTheme == AerixColorTheme.CUSTOM) {
-        Color(AerixPreferences.customColor)
-    } else {
-        MaterialTheme.colorScheme.primary
+    fun currentAccent(): Color {
+        // The solid dashboard themes own the accent: silver, whatever the color theme says.
+        val solid = AerixSolidTheme.current()
+        if (solid != null) return solid.accent
+        return if (AerixPreferences.colorTheme == AerixColorTheme.CUSTOM) {
+            Color(AerixPreferences.customColor)
+        } else {
+            MaterialTheme.colorScheme.primary
+        }
     }
 
     /** Canvas tint drawn over the wallpaper; opacity follows the Aerix background opacity slider. */
     fun screenScrim(): Color {
         if (selectedWallpaperId == WALLPAPER_NONE) return AerixSurface.canvas
+        if (AerixSolidTheme.isSolid()) return AerixSurface.canvas
         val opacity = AerixPreferences.backgroundOpacity
         return AerixSurface.canvas.copy(alpha = (100 - opacity).coerceIn(8, 80) / 100f)
     }

@@ -55,6 +55,7 @@ import net.kdt.pojavlaunch.aerix.servers.ServerArtworkCatalog
 import net.kdt.pojavlaunch.aerix.servers.ServerArtworkImages
 import net.kdt.pojavlaunch.aerix.servers.SrvLookup
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 
 private data class ServerResult(val status: ServerStatusClient.Status? = null, val error: Boolean = false)
@@ -236,11 +237,19 @@ private fun ServerCard(entry: SavedServer, result: ServerResult?, accent: Color,
     }
     Surface(shape = RoundedCornerShape(18.dp), color = AerixSurface.panel, modifier = Modifier.fillMaxWidth()) {
         Column {
-            Box(Modifier.fillMaxWidth().height(82.dp).background(Brush.linearGradient(listOf(accent.copy(alpha = 0.5f), Color(0xFF151820))))) {
+            Box(Modifier.fillMaxWidth().height(82.dp).let { m ->
+                // Solid themes go flat: one colour, no gradient.
+                if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.30f))
+                else m.background(Brush.linearGradient(listOf(accent.copy(alpha = 0.5f), Color(0xFF151820))))
+            }) {
                 Image(painterResource(automaticBanner), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 if (banner != null) Image(banner, contentDescription = "${entry.name} custom banner", contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
                 else if (publicArtwork != null) Image(publicArtwork!!, contentDescription = "${entry.name} server artwork", contentScale = if (artwork?.banner == true) ContentScale.Fit else ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC111217)))))
+                Box(Modifier.fillMaxSize().let { m ->
+                    // Solid themes go flat: one scrim colour, no gradient.
+                    if (AerixSolidTheme.isSolid()) m.background(Color(0xCC111217))
+                    else m.background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xCC111217))))
+                })
                 Text(status?.motd?.takeIf { it.isNotBlank() } ?: entry.address, modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
                     color = Color.White, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }

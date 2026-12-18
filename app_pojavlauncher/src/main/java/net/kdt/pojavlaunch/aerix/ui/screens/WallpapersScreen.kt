@@ -92,6 +92,7 @@ import net.kdt.pojavlaunch.aerix.theme.AerixMetrics
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.theme.AerixWallpaperPreset
 import net.kdt.pojavlaunch.aerix.components.AerixAnimations
@@ -829,11 +830,15 @@ private fun ClipCard(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.10f))
+                            .let { m ->
+                                // Solid themes go flat: one wash, no gradient.
+                                if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.22f))
+                                else m.background(
+                                    Brush.verticalGradient(
+                                        listOf(accent.copy(alpha = 0.34f), accent.copy(alpha = 0.10f))
+                                    )
                                 )
-                            )
+                            }
                     )
                     Icon(
                         painter = painterResource(R.drawable.aerix_ic_play_arrow_filled),
@@ -952,17 +957,21 @@ private fun WallpaperPresetCard(preset: AerixWallpaperPreset, isSelected: Boolea
                     Box(modifier = Modifier.fillMaxSize().background(AerixSurface.panelRaised))
                 }
 
-                // Bottom gradient so the theme chip stays readable
+                // Bottom scrim so the theme chip stays readable
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(36.dp)
                         .align(Alignment.BottomCenter)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, AerixSurface.canvas.copy(alpha = 0.8f))
+                        .let { m ->
+                            // Solid themes go flat: one scrim colour, no gradient.
+                            if (AerixSolidTheme.isSolid()) m.background(AerixSurface.canvas.copy(alpha = 0.8f))
+                            else m.background(
+                                Brush.verticalGradient(
+                                    listOf(Color.Transparent, AerixSurface.canvas.copy(alpha = 0.8f))
+                                )
                             )
-                        )
+                        }
                 )
 
                 // Theme colour pill, bottom left of the image

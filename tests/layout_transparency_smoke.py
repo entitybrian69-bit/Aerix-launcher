@@ -48,10 +48,16 @@ check('KEY_LAYOUT_TRANSPARENCY = "layoutTransparency"' in prefs
 # 2. The glass colours must be derived from it, or the slider would do nothing.
 check('private fun glass(base: Color): Color' in surface,
       "surface colours must be derived through one helper")
-for name, argb in (("panel", "0x66343839"), ("panelRaised", "0x80515858"),
-                   ("panelTrack", "0x604A5050"), ("panelGlassTint", "0x3D596362")):
-    check(f'val {name}: Color get() = glass(Color({argb}))' in surface,
-          f"AerixSurface.{name} must go through glass(), not stay a fixed colour")
+for name, argb, palette in (("panel", "0x66343839", "panel"),
+                           ("panelRaised", "0x80515858", "panelRaised"),
+                           ("panelTrack", "0x604A5050", "panelTrack"),
+                           ("panelGlassTint", "0x3D596362", "panelGlassTint")):
+    # The default glass look must go through glass(); solid themes are matte by design and
+    # derive from the solid palette instead. Either way the surface ships as ONE derived fill.
+    derived = (f'val {name}: Color get() = AerixSolidTheme.current()?.{palette}'
+               f' ?: glass(Color({argb}))')
+    check(derived in surface,
+          f"AerixSurface.{name} must derive through the solid palette or glass(), not stay a fixed colour")
 check('AerixPreferences.layoutTransparency' in surface,
       "the glass helper must read the preference")
 check('base.alpha * percent / 100f' in surface,

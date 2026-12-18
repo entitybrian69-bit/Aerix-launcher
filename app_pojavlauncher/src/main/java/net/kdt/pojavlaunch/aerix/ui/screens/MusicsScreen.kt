@@ -81,6 +81,7 @@ import net.kdt.pojavlaunch.aerix.music.formatDuration
 import net.kdt.pojavlaunch.aerix.music.formatDurationMs
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 
 @Composable
@@ -128,14 +129,18 @@ fun MusicsScreen(activity: FragmentActivity) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                AerixSurface.panel.copy(alpha = 0.84f),
-                                AerixSurface.panelTrack.copy(alpha = 0.88f)
+                    .let { m ->
+                        // Solid themes go flat: no gradient, one wash.
+                        if (AerixSolidTheme.isSolid()) m.background(AerixSurface.panel)
+                        else m.background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    AerixSurface.panel.copy(alpha = 0.84f),
+                                    AerixSurface.panelTrack.copy(alpha = 0.88f)
+                                )
                             )
                         )
-                    )
+                    }
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -593,14 +598,18 @@ fun MusicsScreen(activity: FragmentActivity) {
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xD610202D),
-                                Color(0xEA09121A)
+                    .let { m ->
+                        // Solid themes go flat: no gradient.
+                        if (AerixSolidTheme.isSolid()) m.background(AerixSurface.panelTrack)
+                        else m.background(
+                            Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xD610202D),
+                                    Color(0xEA09121A)
+                                )
                             )
                         )
-                    )
+                    }
                     .padding(horizontal = 14.dp, vertical = 10.dp)
             ) {
                 val artSize = (maxHeight * 0.30f).coerceIn(66.dp, 128.dp)
@@ -626,14 +635,20 @@ fun MusicsScreen(activity: FragmentActivity) {
                             modifier = Modifier
                                 .size(artSize + 16.dp)
                                 .clip(RoundedCornerShape(22.dp))
-                                .background(
-                                    Brush.radialGradient(
-                                        colors = listOf(
-                                            accent.copy(alpha = if (current != null) 0.28f else 0.14f),
-                                            Color.Transparent
+                                .let { m ->
+                                    // Solid themes go flat: one wash, no radial glow.
+                                    if (AerixSolidTheme.isSolid()) m.background(
+                                        accent.copy(alpha = if (current != null) 0.16f else 0.10f)
+                                    )
+                                    else m.background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                accent.copy(alpha = if (current != null) 0.28f else 0.14f),
+                                                Color.Transparent
+                                            )
                                         )
                                     )
-                                )
+                                }
                         )
                         MusicArtworkImage(
                             artworkUrl = current?.artworkUrl,

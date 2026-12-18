@@ -99,6 +99,7 @@ import net.kdt.pojavlaunch.aerix.modpacks.AerixModpackCatalog
 import net.kdt.pojavlaunch.aerix.modpacks.AerixModpackInstaller
 import net.kdt.pojavlaunch.aerix.modpacks.AerixModpackVersion
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.ui.LauncherSection
 import net.kdt.pojavlaunch.instances.Instances
@@ -232,7 +233,11 @@ private fun ModpackFolder(pack: AerixModpack, onClick: () -> Unit) {
     ) {
         Column(
             Modifier
-                .background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), AerixSurface.panel)))
+                .let { m ->
+                    // Solid themes go flat: one wash, no gradient.
+                    if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.08f))
+                    else m.background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.14f), AerixSurface.panel)))
+                }
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
