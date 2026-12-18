@@ -185,12 +185,6 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         }
     }
 
-    @Override
-    protected void onDetachedFromWindow() {
-        releaseHeldKeys();
-        super.onDetachedFromWindow();
-    }
-
     /** Send matching releases for physical keys whose presses reached the current backend. */
     public void releaseHeldKeys() {
         int[] heldKeys = mKeyboardInputState.getHeldKeys();
@@ -572,6 +566,7 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
     @Override
     protected void onDetachedFromWindow() {
+        releaseHeldKeys();
         releaseSurfaceTee();
         super.onDetachedFromWindow();
     }
