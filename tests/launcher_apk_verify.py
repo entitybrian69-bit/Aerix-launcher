@@ -59,3 +59,15 @@ with zipfile.ZipFile(Path(sys.argv[1])) as apk:
             f'{dex_name} still contains removed GameCapture'
         )
 print('APK carries no MobileGlues or removed CPU-readback recorder classes')
+
+with zipfile.ZipFile(Path(sys.argv[1])) as apk:
+    glfw_libraries = [
+        name for name in apk.namelist()
+        if name.startswith('lib/') and name.endswith('/libglfw.so')
+    ]
+    assert glfw_libraries, 'APK contains no GLFW native library'
+    for name in glfw_libraries:
+        assert b'aerix-mutex-input-queue-v1\0' in apk.read(name), (
+            f'{name}: the mutex-protected Android input queue is missing'
+        )
+print('APK carries the mutex-protected Android input queue in every GLFW library')

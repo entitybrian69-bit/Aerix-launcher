@@ -25,6 +25,18 @@ add_library(aerix_ltw_guard SHARED ltw_guard/ltw_compat_guard.c)
 set_target_properties(aerix_ltw_guard PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(aerix_ltw_guard PRIVATE dl log)
 get_target_property(AERIX_GLFW_SOURCE_DIR glfw SOURCE_DIR)
+
+# Keep the input-queue fix in this repository instead of requiring a GLFW submodule push.
+# Preinclude the replacement header so android_window.c and the queue implementation share
+# exactly the same layout even though GLFW's original header is beside android_window.c.
+set(AERIX_INPUT_QUEUE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/input_queue")
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_input_queue.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" PROPERTY HEADER_FILE_ONLY TRUE)
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
+    COMPILE_OPTIONS "-include" "${AERIX_INPUT_QUEUE_DIR}/android_input_queue.h")
+target_sources(glfw PRIVATE "${AERIX_INPUT_QUEUE_DIR}/android_input_queue.c")
+
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/context.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS "glfwSwapBuffers=aerixOriginalSwapBuffers")

@@ -63,6 +63,9 @@ jobs:
           java -cp "$RUNNER_TEMP/aerix-keyboard-test" net.kdt.pojavlaunch.game.KeyboardInputStateSmokeTest
           python3 tests/keyboard_release_wiring_smoke.py
 
+      - name: Run native input queue smoke test
+        run: python3 tests/android_input_queue_smoke.py
+
       - name: Build Publishing .aab
         if: github.repository_owner == 'TeamPojavLauncher' && github.ref_name == 'v3_openjdk'
         run: |
@@ -87,6 +90,7 @@ jobs:
          # Build the launcher (without jre8 installed)
           gradle :app_pojavlauncher:assembleNoruntimeDebug
           mv app_pojavlauncher/build/outputs/apk/noruntime/debug/app_pojavlauncher-noruntime-debug.apk out/app-debug-noruntime.apk
+          python3 tests/launcher_apk_verify.py out/app-debug-noruntime.apk
 
       - name: Gen md5sums
         run: |
