@@ -1,7 +1,7 @@
-source: 1f142fdd3d8ada154baf94e7fc9d9951dc813341
-ci_run: 50251497386
+source: 52fe15ca776e0fdd3aa69f51de0578b9fab32981
+ci_run: 50253228238
 artifact: app-debug-noruntime
 package: net.al.aerixlauncher.debug
-bytes: 81945315
-sha256: 2c2953849f649fbeeab0fa7b63cabf59164682c4f158dfc6cf62db1ed4b00008
+bytes: 81945488
+sha256: 9ce7f58eb23dfeebe55b18542e8cc87c518261ae0122df2686f6891014b9abfa
 release: none (direct branch artifact only)
