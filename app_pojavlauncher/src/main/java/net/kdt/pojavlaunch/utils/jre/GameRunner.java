@@ -333,9 +333,9 @@ public class GameRunner {
                 switchRendererIfSupported(ltwSupported, ltw, gameRenderer, activity, R.string.compat_sodium_not_supported);
             }
 
-            // Switch renderer to LTW when running 1.21.5
+            // Switch renderer to LTW when running 1.21.5+
             if(!isGl4esCompatible(versionInfo) && isGl4es) {
-                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, activity, R.string.compat_sodium_not_supported);
+                switchRendererIfSupported(ltwSupported, ltw, gameRenderer, activity, R.string.compat_version_not_supported);
             }
         }
 
@@ -406,6 +406,12 @@ public class GameRunner {
             javaArgList.add("-Djna.boot.library.path="+dirPath);
             // Sometimes, the game can extract natives itself onto this path
             javaArgList.add("-Dorg.lwjgl.librarypath="+dirPath);
+        } else {
+            // Versions like 26.4 declare no extractable natives, so the version-specific
+            // directory never exists. Without this the JVM would get no -Djava.library.path
+            // at all (the version JSON's own value is stripped by shouldSkipArg) and LWJGL
+            // could not load liblwjgl.so from the launcher's native directory.
+            javaArgList.add("-Djava.library.path="+Tools.NATIVE_LIB_DIR);
         }
 
         File lwjglExtractDir = new File(Tools.DIR_CACHE, "lwjgl_native/"+versionId);
