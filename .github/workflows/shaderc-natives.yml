@@ -69,6 +69,16 @@ jobs:
         run: |
           set -euo pipefail
           cd shaderc-src/build/libshaderc
+          # Proof the shipped binary is an Android ELF with the symbols the
+          # game's SPV binding needs (annotations are readable via the API).
+          echo "::notice title=ELF ${{ matrix.abi }}::$(file -b libshaderc.so)"
+          echo "::notice title=NEEDED ${{ matrix.abi }}::$(readelf -d libshaderc.so | grep NEEDED | awk '{print $5}' | tr '\n' ' ')"
+          NM=/tmp/android-ndk-r29/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-nm
+          if "$NM" -D --defined-only libshaderc.so | grep -q "spvSoftwareVersionString"; then
+            echo "::notice title=SPV ${{ matrix.abi }}::exports spvSoftwareVersionString"
+          else
+            echo "::warning title=SPV ${{ matrix.abi }}::spvSoftwareVersionString NOT exported"
+          fi
           # LWJGL resolves the classpath resource as both the bundled
           # platform path and the plain name; ship both copies (identical).
           mkdir -p linux
