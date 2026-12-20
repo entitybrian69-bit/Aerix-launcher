@@ -620,7 +620,7 @@ final class CosmeticsBridge {
         }
         // Legacy: ()Identifier accessors on the player, preferring names that say "skin",
         // then anything that is not the cape or the elytra.
-        Method skinFallback = null;
+        Object skinFallback = null;
         for (Method m : player.getClass().getMethods()) {
             if (m.getParameterCount() != 0 || !clsIdentifier.isAssignableFrom(m.getReturnType())) continue;
             String n = m.getName().toLowerCase(Locale.ROOT);
