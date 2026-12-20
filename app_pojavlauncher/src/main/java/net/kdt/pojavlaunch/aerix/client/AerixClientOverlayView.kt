@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -2693,7 +2694,7 @@ private fun SlotOffRow(
 
 /** One catalog card: gradient swatch + title + status, selected state highlighted. */
 @Composable
-private fun CosmeticGridCard(
+private fun RowScope.CosmeticGridCard(
     title: String,
     status: String,
     badge: String,
@@ -2766,7 +2767,7 @@ private fun CosmeticGridCard(
 private fun <T> CosmeticGrid(
     items: List<T>,
     isEquipped: (T) -> Boolean,
-    card: @Composable (T, Boolean) -> Unit
+    card: @Composable RowScope.(T, Boolean) -> Unit
 ) {
     Column(
         modifier = Modifier
