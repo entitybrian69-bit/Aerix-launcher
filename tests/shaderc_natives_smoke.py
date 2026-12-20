@@ -79,9 +79,12 @@ def main():
             check(url == "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/"
                          "debug-latest/lwjgl-shaderc-3.4.3-%s.jar" % cls,
                   "%s/%s: url should be the Android-built release jar, got %r" % (key, cls, url))
-            check(art.get("path") == "org/lwjgl/lwjgl-shaderc/%s/lwjgl-shaderc-%s-%s.jar" % (ver, ver, cls)
+            # The android/ segment cache-busts the local file name, so a jar
+            # downloaded by an older build (the glibc Maven one) can never be
+            # mistaken for the Android-built jar and reused.
+            check(art.get("path") == "org/lwjgl/lwjgl-shaderc/android/%s/lwjgl-shaderc-%s-%s.jar" % (ver, ver, cls)
                   if cls != "natives-linux" else
-                  art.get("path") == "org/lwjgl/lwjgl-shaderc/%s/lwjgl-shaderc-%s-natives-linux.jar" % (ver, ver),
+                  art.get("path") == "org/lwjgl/lwjgl-shaderc/android/%s/lwjgl-shaderc-%s-natives-linux.jar" % (ver, ver),
                   "%s/%s: unexpected path %r" % (key, cls, art.get("path")))
 
         # Every arch the launcher can run on must resolve to a real download.

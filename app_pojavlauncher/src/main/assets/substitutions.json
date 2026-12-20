@@ -2051,17 +2051,17 @@
         },
         "classifiers": {
           "natives-linux-arm32": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm32.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm32.jar",
             "size": 5573694,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
           },
           "natives-linux-arm64": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm64.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm64.jar",
             "size": 6101002,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
           },
           "natives-linux": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux.jar",
             "size": 6409046,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
           }
@@ -2169,17 +2169,17 @@
         },
         "classifiers": {
           "natives-linux-arm32": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar",
             "size": 5573694,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
           },
           "natives-linux-arm64": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar",
             "size": 6101002,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
           },
           "natives-linux": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux.jar",
             "size": 6409046,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
           }
@@ -2203,17 +2203,17 @@
         },
         "classifiers": {
           "natives-linux-arm32": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm32.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm32.jar",
             "size": 5573694,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
           },
           "natives-linux-arm64": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm64.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm64.jar",
             "size": 6101002,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
           },
           "natives-linux": {
-            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux.jar",
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux.jar",
             "size": 6409046,
             "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
           }
