@@ -83,6 +83,9 @@ jobs:
       - name: Publish to the debug-latest release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The step runs inside the MojoLauncher/shaderc checkout, so gh
+          # would otherwise infer that repo as the upload target.
+          GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           cd shaderc-src/build/libshaderc
