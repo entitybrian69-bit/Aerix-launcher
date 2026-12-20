@@ -140,6 +140,6 @@ public class FileUtils {
     }
 
     public static String escapeFileName(String name){
-        return name.trim().replaceAll("[\\\\/:*?\"<>| \\t\\n]", "_");
+        return name.trim().replaceAll("[\\\\/:*?\"<>| \\t\\n!]", "_");
     }
 }

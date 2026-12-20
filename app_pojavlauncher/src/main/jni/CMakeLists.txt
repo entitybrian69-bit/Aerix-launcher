@@ -50,10 +50,25 @@ set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window_hook.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS
         "_glfwDisablePrerotationAndroid=aerixOriginalDisablePrerotationAndroid")
+# The upstream double-buffered input queue publishes an event's slot before writing
+# the event body, while the consumer resets the slot counter right after draining -
+# so a key release racing the once-per-frame drain is read back as stale data or wiped
+# before the game sees it, and the key stays "held" ("I let go of W but my character
+# keeps walking"). Renaming the queue primitives lets input_guard/aerix_input_queue_guard.c
+# provide mutex-protected replacements, again without editing the glfw submodule.
+set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_input_queue.c"
+    DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
+    COMPILE_DEFINITIONS
+        "_input_queue_push=aerixOriginalInputQueuePush"
+        "_input_queue_dequeue=aerixOriginalInputQueueDequeue"
+        "_input_queue_wait=aerixOriginalInputQueueWait"
+        "_input_queue_timedwait=aerixOriginalInputQueueTimedWait"
+        "_input_queue_wait_unlock=aerixOriginalInputQueueWaitUnlock")
 target_sources(glfw PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_frame_hook.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_android_guard.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/input_guard/aerix_input_queue_guard.c")
 target_include_directories(glfw PRIVATE
     "${AERIX_GLFW_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/fps"

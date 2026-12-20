@@ -306,10 +306,14 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         if(event.getRepeatCount() != 0) return true;
         int action = event.getAction();
         if(action == KeyEvent.ACTION_MULTIPLE) return true;
-        // Ignore the cancelled up events. They occur when the user switches layouts.
-        // In accordance with https://developer.android.com/reference/android/view/KeyEvent#FLAG_CANCELED
-        if(action == KeyEvent.ACTION_UP &&
-                (event.getFlags() & KeyEvent.FLAG_CANCELED) != 0) return true;
+        // A cancelled ACTION_UP still reaches the game. Android cancels an in-flight key
+        // press when the user switches layouts or the window loses focus between the press
+        // and the release - but the matching ACTION_DOWN has already been handed to the
+        // game, so dropping the release here (what this used to do, per FLAG_CANCELED:
+        // https://developer.android.com/reference/android/view/KeyEvent#FLAG_CANCELED)
+        // left Minecraft holding a key the player had already let go of. Forwarding one is
+        // always safe: GLFW ignores a release for a key that is not down, so a cancelled
+        // release can only ever let go of a stuck key, never press one.
 
         //Sometimes, key events comes from SOME keys of the software keyboard
         //Even weirder, is is unknown why a key or another is selected to trigger a keyEvent
