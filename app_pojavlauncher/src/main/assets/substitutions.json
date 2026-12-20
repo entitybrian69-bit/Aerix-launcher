@@ -2036,12 +2036,38 @@
     },
     "org.lwjgl:lwjgl-shaderc:3.4.1": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.1",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1.jar",
           "sha1": "b22030723786a4a1c09759e313a39974acdb2a2b",
           "size": 146714,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.1-r6/lwjgl-shaderc-3.4.1.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm32.jar",
+            "sha1": "357f2acb3daf641fb8fe546ee6daed253bb673b5",
+            "size": 2973750,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm64.jar",
+            "sha1": "bc5c99b2eb7e2109c6db21cfced15a6851f8111b",
+            "size": 3397476,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux.jar",
+            "sha1": "4289bdfa998c4afcdfa7c6925baf50e938113188",
+            "size": 3726987,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1-natives-linux.jar"
+          }
         }
       }
     },
@@ -2131,23 +2157,75 @@
     },
     "org.lwjgl:lwjgl-shaderc:3.4.3": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.3",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3.jar",
           "sha1": "fe834170fbd7cd33b4e7d0f6df8fdc4c3f29077c",
           "size": 147082,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.3-r6/lwjgl-shaderc-3.4.3.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar",
+            "sha1": "7036ff0423855ec28975f9ed192ec1547931398b",
+            "size": 3088146,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar",
+            "sha1": "f17eb9b12086809a31e61734dabc1dea80f6b7b2",
+            "size": 3540777,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux.jar",
+            "sha1": "037faa5824f75901f4961e56805aedf68e13cf8b",
+            "size": 3872753,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3-natives-linux.jar"
+          }
         }
       }
     },
     "org.lwjgl:lwjgl-shaderc:3.4.2": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.2",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2.jar",
           "sha1": "fa0792e13d7b364a3350112906fb92be177b49be",
           "size": 146950,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.2-r6/lwjgl-shaderc-3.4.2.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm32.jar",
+            "sha1": "7a510abf3a71ab4c38924ae941be3684fb864739",
+            "size": 3020373,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm64.jar",
+            "sha1": "23403f5c295d946d1d2f7785c551f48be2b2fe9b",
+            "size": 3463790,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux.jar",
+            "sha1": "420144a1564a17a3c75fa18828a3e3d1a08338ce",
+            "size": 3788407,
+            "url": "https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2-natives-linux.jar"
+          }
         }
       }
     },

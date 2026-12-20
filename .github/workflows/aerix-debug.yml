@@ -124,6 +124,7 @@ jobs:
           python3 tests/key_release_stuck_key_smoke.py
           python3 tests/animated_cape_catalog_smoke.py
           python3 tests/cosmetics_universe_smoke.py
+          python3 tests/shaderc_natives_smoke.py
           python3 tests/logo_visibility_smoke.py
           python3 tests/release_261_smoke.py
           python3 tests/storage_directory_creation_smoke.py
