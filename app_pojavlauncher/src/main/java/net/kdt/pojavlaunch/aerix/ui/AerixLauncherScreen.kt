@@ -88,6 +88,7 @@ import net.kdt.pojavlaunch.aerix.ui.screens.ContributionDetailScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.ContributionScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.ClientHubScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.ClientOwnerPage
+import net.kdt.pojavlaunch.aerix.ui.screens.CosmeticsScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.CreateInstanceScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.DiscoverScreen
 import net.kdt.pojavlaunch.aerix.ui.screens.FileManagerScreen
@@ -209,6 +210,7 @@ fun AerixLauncherScreen(activity: FragmentActivity) {
                             LauncherSection.JAR_EXECUTION -> JarExecutionScreen(activity, navigate)
                             LauncherSection.INSTANCE_SELECTOR -> InstanceSelectorScreen(activity, navigate)
                             LauncherSection.AERIX_CLIENT -> ClientHubScreen(activity, clientOwnerPage) { clientOwnerPage = it }
+                            LauncherSection.COSMETICS -> CosmeticsScreen(activity)
                             LauncherSection.MUSICS -> MusicsScreen(activity)
                             LauncherSection.LIBRARY -> LibraryScreen(activity)
                             LauncherSection.SERVERS -> ServersScreen(activity)
