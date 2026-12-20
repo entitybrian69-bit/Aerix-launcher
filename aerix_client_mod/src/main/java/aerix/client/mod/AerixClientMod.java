@@ -25,6 +25,8 @@ import java.util.function.Supplier;
  *    with hot-reload whenever the user switches capes inside the in-game Client menu.
  * 2. Hot-reloads WaveyCapes physics config (`config/waveycapes.json`) when `Waving Cape` is toggled.
  * 3. Hot-applies live client runtime options (`config/aerix_live.properties`, e.g. Fullbright gamma).
+ * 4. Runs the cosmetics universe - head-overlay compositing, trails, pets, emotes and fist
+ *    styles - from `config/aerix_cosmetics.properties` through {@link CosmeticsBridge}.
  */
 public final class AerixClientMod implements ClientModInitializer {
 
@@ -60,6 +62,8 @@ public final class AerixClientMod implements ClientModInitializer {
     private boolean handlesResolved = false;
     private boolean modernRuntime = false;
     private ModernCapeBridge modernCapeBridge;
+    /** Head overlays, trails, pets, emotes and fist styles - the rest of the cosmetics universe. */
+    private final CosmeticsBridge cosmetics = new CosmeticsBridge();
     private final ClientVisualOverrides visualOverrides = new ClientVisualOverrides();
     private final ClientAdaptiveDistance adaptiveDistance = new ClientAdaptiveDistance();
     /** Fullbright, the ZOOM button and Server Boost, applied to the game's own Options. */
@@ -193,6 +197,7 @@ public final class AerixClientMod implements ClientModInitializer {
         liveOptions.tick(mc, runDir, world);
         if (!modernRuntime) visualOverrides.tick(mc, runDir);
         adaptiveDistance.tick(mc, runDir);
+        cosmetics.tick(mc, runDir);
         boolean assetSkin = modernRuntime || (handlesResolved && mSkinCompCape != null &&
                 clsIdentifier != null && !clsIdentifier.isAssignableFrom(mSkinCompCape.getReturnType()));
         slowCounter++;
@@ -401,9 +406,10 @@ public final class AerixClientMod implements ClientModInitializer {
         if (now - lastStatusWrite < 2000L) return;
         lastStatusWrite = now;
         Properties out = new Properties();
-        out.setProperty("modVersion", "1.2.0");
+        out.setProperty("modVersion", "1.3.0");
         out.setProperty("runtime", modernRuntime ? "mojang-mapped" : "intermediary");
         out.setProperty("cape", capeStatus);
+        out.setProperty("cosmetics", cosmetics.statusLine());
         out.setProperty("live", liveOptions.statusLine());
         out.setProperty("zoom", liveOptions.isZoomActive() ? "held" : "idle");
         String boost = liveOptions.isBoostEngaged() ? "applied" :

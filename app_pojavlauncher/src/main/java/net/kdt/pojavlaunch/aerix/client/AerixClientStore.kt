@@ -129,7 +129,7 @@ object AerixClientStore {
     var packSkyboxTheme by mutableStateOf(SkyboxTheme.DEEP_VOID)
     var packHitSound by mutableStateOf(HitSoundPreset.VANILLA)
 
-    /* ── Capes State (3D Character + Waving Cape + 15 Animated Capes) ─────── */
+    /* ── Capes State (3D Character + Waving Cape + the Animated Capes grid) ── */
 
     /**
      * Nothing equipped: the player wears no cape unless their own account has one.
@@ -153,6 +153,18 @@ object AerixClientStore {
     var equippedCapeId by mutableStateOf(CAPE_NONE)
     var wavingCapeEnabled by mutableStateOf(true)
     var animatedCapeShimmer by mutableStateOf(true)
+
+    /* ── The rest of the cosmetics universe: one independently equipped slot each ── */
+    /** Head-slot cosmetic (hat / halo painted onto the skin's hat layer). */
+    var equippedHeadId by mutableStateOf(CAPE_NONE)
+    /** Pet-slot cosmetic (a client-side item floating beside the player). */
+    var equippedPetId by mutableStateOf(CAPE_NONE)
+    /** Trail-slot cosmetic (particles sprinkled along the player's path). */
+    var equippedTrailId by mutableStateOf(CAPE_NONE)
+    /** Emote bound to the play button on the emotes tab. */
+    var equippedEmoteId by mutableStateOf(CAPE_NONE)
+    /** Fist style dressing the player's attack bursts. */
+    var equippedFistId by mutableStateOf(CAPE_NONE)
 
     /* ── In-Game Client Modules — ALL HUD ITEMS OFF BY DEFAULT ────────────── */
     var crosshairEnabled by mutableStateOf(false)
@@ -284,6 +296,11 @@ object AerixClientStore {
         }
         wavingCapeEnabled = p.getBoolean("wavingCapeEnabled", true)
         animatedCapeShimmer = true
+        equippedHeadId = p.getString("equippedHeadId", CAPE_NONE) ?: CAPE_NONE
+        equippedPetId = p.getString("equippedPetId", CAPE_NONE) ?: CAPE_NONE
+        equippedTrailId = p.getString("equippedTrailId", CAPE_NONE) ?: CAPE_NONE
+        equippedEmoteId = p.getString("equippedEmoteId", CAPE_NONE) ?: CAPE_NONE
+        equippedFistId = p.getString("equippedFistId", CAPE_NONE) ?: CAPE_NONE
 
         // Every HUD & gameplay overlay defaults strictly to FALSE unless explicitly enabled by user
         crosshairEnabled = p.getBoolean("crosshairEnabled", false)
@@ -389,6 +406,11 @@ object AerixClientStore {
 
             putString("equippedCapeId", equippedCapeId)
             putBoolean("wavingCapeEnabled", wavingCapeEnabled)
+            putString("equippedHeadId", equippedHeadId)
+            putString("equippedPetId", equippedPetId)
+            putString("equippedTrailId", equippedTrailId)
+            putString("equippedEmoteId", equippedEmoteId)
+            putString("equippedFistId", equippedFistId)
 
             putBoolean("crosshairEnabled", crosshairEnabled)
             putString("crosshairColor", crosshairColor)
