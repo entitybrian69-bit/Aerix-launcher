@@ -5,11 +5,17 @@ renderpearl validates SPIR-V through org.lwjgl.util.shaderc.SPV
 (`A required function is missing: spvSoftwareVersionString`), which needs
 libshaderc.so for the device architecture. The unilwjgl3-builder releases never
 shipped shaderc natives, so these entries used to be skip-only and the library
-was never downloaded. Each lwjgl-shaderc substitution must now carry:
+was never downloaded. Official Maven Central natives are desktop glibc builds
+and dlopen() fails on Android with "Failed to dynamically load library ...
+(error = null)", so the classifier jars must be the Android (bionic) builds
+published by .github/workflows/shaderc-natives.yml. Each lwjgl-shaderc
+substitution must now carry:
 
   * an android-keyed `natives` map (arch selection happens on the main entry,
     while the `:natives-linux` classifier keys stay skipped), and
-  * Maven Central classifier downloads with exact path/sha1/size, and
+  * classifier downloads pointing at the Android-built release jars with an
+    exact size and NO baked sha1 (the launcher fetches the adjacent .sha1
+    sidecar at launch), and
   * the unilwjgl classes artifact (same as every other LWJGL module).
 
 Run: python3 tests/shaderc_natives_smoke.py
@@ -64,16 +70,15 @@ def main():
             check(art is not None, "%s: missing classifier download %s" % (key, cls))
             if art is None:
                 continue
-            check(re.fullmatch(r"[0-9a-f]{40}", art.get("sha1") or "") is not None,
-                  "%s/%s: bad sha1 %r" % (key, cls, art.get("sha1")))
-            check(isinstance(art.get("size"), int) and art["size"] > 1_000_000,
-                  "%s/%s: bad size %r" % (key, cls, art.get("size")))
+            check("sha1" not in art,
+                  "%s/%s: sha1 must be omitted (runtime fetches the .sha1 sidecar), got %r"
+                  % (key, cls, art.get("sha1")))
+            check(isinstance(art.get("size"), int) and art["size"] > 5_000_000,
+                  "%s/%s: bad size %r (Android shaderc jars are 5-7 MB)" % (key, cls, art.get("size")))
             url = art.get("url") or ""
-            check(url.startswith("https://repo1.maven.org/maven2/org/lwjgl/lwjgl-shaderc/%s/" % ver)
-                  and url.endswith(".jar"),
-                  "%s/%s: url should be the Maven Central jar for %s, got %r" % (key, cls, ver, url))
-            check(url.endswith((art.get("path") or "/").rsplit("/", 1)[-1]),
-                  "%s/%s: url does not match path %r" % (key, cls, art.get("path")))
+            check(url == "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/"
+                         "debug-latest/lwjgl-shaderc-3.4.3-%s.jar" % cls,
+                  "%s/%s: url should be the Android-built release jar, got %r" % (key, cls, url))
             check(art.get("path") == "org/lwjgl/lwjgl-shaderc/%s/lwjgl-shaderc-%s-%s.jar" % (ver, ver, cls)
                   if cls != "natives-linux" else
                   art.get("path") == "org/lwjgl/lwjgl-shaderc/%s/lwjgl-shaderc-%s-natives-linux.jar" % (ver, ver),
@@ -115,7 +120,7 @@ def main():
         for msg in failures:
             print("  - " + msg)
         return 1
-    print("PASS: lwjgl-shaderc %s carry android natives maps + Maven Central classifier downloads"
+    print("PASS: lwjgl-shaderc %s carry android natives maps + Android-built classifier downloads"
           % ", ".join(VERSIONS))
     return 0
 
