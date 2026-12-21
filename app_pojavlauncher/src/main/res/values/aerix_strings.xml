@@ -298,6 +298,7 @@
     <string name="aerix_ui_picker_title">Choose your look</string>
     <string name="aerix_ui_picker_subtitle">Pick the UI style for the dashboard. You can change it later from Settings.</string>
     <string name="aerix_ui_picker_continue">Continue</string>
+    <string name="aerix_renderer_fallback_toast">The graphics backend could not start on this device - switched to the compatibility renderer and relaunching.</string>
     <string name="aerix_ui_theme_default">Default</string>
     <string name="aerix_ui_theme_default_sub">Glass look, teal accent</string>
     <string name="aerix_ui_theme_premium">Dark</string>

@@ -352,6 +352,12 @@ public class LauncherActivity extends BaseActivity {
         if (launchServer != null && !launchServer.isEmpty()) {
             net.kdt.pojavlaunch.aerix.bridge.PojavLaunchBridge.setPendingServerAddress(launchServer);
         }
+        // A graphics-backend failure wrote a pending renderer fallback in the game process. It has
+        // to land before the relaunch reads the preference - this process owns that preference
+        // write, the game process that hit the failure is about to die.
+        if (net.kdt.pojavlaunch.aerix.bridge.GraphicsBackendFallback.consumePending(this)) {
+            Toast.makeText(this, R.string.aerix_renderer_fallback_toast, Toast.LENGTH_LONG).show();
+        }
         // After the first layout: the launch pipeline reads preferences the shell sets up, and the
         // progress overlay has to exist before it is asked to show itself.
         View root = findViewById(android.R.id.content);
