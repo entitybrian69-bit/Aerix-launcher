@@ -300,10 +300,8 @@
     <string name="aerix_ui_picker_continue">Continue</string>
     <string name="aerix_ui_theme_default">Default</string>
     <string name="aerix_ui_theme_default_sub">Glass look, teal accent</string>
-    <string name="aerix_ui_theme_premium">Premium</string>
+    <string name="aerix_ui_theme_premium">Dark</string>
     <string name="aerix_ui_theme_premium_sub">Solid black, silver accent</string>
-    <string name="aerix_ui_theme_bro">Bro</string>
-    <string name="aerix_ui_theme_bro_sub">Solid dark, silver trim, no red</string>
     <string name="aerix_settings_ui_theme">UI theme</string>
     <string name="aerix_settings_ui_theme_sub">Solid looks for the dashboard. Other screens arrive with later updates.</string>
 

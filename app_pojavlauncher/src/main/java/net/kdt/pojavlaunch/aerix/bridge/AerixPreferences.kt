@@ -50,9 +50,9 @@ enum class AerixLauncherUiStyle(val label: String) { PREMIUM("Old UI (dashboard)
  * Solid dashboard looks. The default springs from the wallpaper + glass look; the two solid
  * themes are flat matte panels, silver/white accents and no red, so a solid look never shows
  * an orange-ish preset accent. Themes are dashboard-only in this update.
- * [PREMIUM] is the solid black look; [BRO] is solid dark with thick silver trim, no red.
+ * [PREMIUM] is the solid black look, shown as "Dark".
  */
-enum class AerixUiTheme(val label: String) { DEFAULT("Default"), PREMIUM("Premium solid black"), BRO("Bro solid dark + silver") }
+enum class AerixUiTheme(val label: String) { DEFAULT("Default"), PREMIUM("Dark") }
 
 /** Page transition types, from mirai utils/animation/TransitionAnimationType.kt. */
 enum class AerixTransitionType { CLOSE, JELLY_BOUNCE, BOUNCE, SLICE_IN }

@@ -1042,8 +1042,7 @@ private fun LauncherTabContent(activity: FragmentActivity) {
     )
     val uiThemeLabels = listOf(
         AerixUiTheme.DEFAULT.name to stringResource(R.string.aerix_ui_theme_default),
-        AerixUiTheme.PREMIUM.name to stringResource(R.string.aerix_ui_theme_premium),
-        AerixUiTheme.BRO.name to stringResource(R.string.aerix_ui_theme_bro)
+        AerixUiTheme.PREMIUM.name to stringResource(R.string.aerix_ui_theme_premium)
     )
     val downloadSourceSetting = remember {
         PojavSettingsBridge.misc.settings.filterIsInstance<PojavSetting.Choice>().firstOrNull { it.key == "downloadSource" }

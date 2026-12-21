@@ -55,7 +55,6 @@ object AerixSolidTheme {
     fun forTheme(theme: AerixUiTheme): AerixSolidPalette? = when (theme) {
         AerixUiTheme.DEFAULT -> null
         AerixUiTheme.PREMIUM -> PREMIUM
-        AerixUiTheme.BRO -> BRO
     }
 
     fun isSolid(): Boolean = current() != null
@@ -81,24 +80,4 @@ object AerixSolidTheme {
         accentGlow = Color(0x4AD9DCE2)
     )
 
-    private val BRO = AerixSolidPalette(
-        canvas = Color(0xFF0B0B0E),
-        panel = Color(0xFF17171D),
-        panelRaised = Color(0xFF212129),
-        panelTrack = Color(0xFF1B1B22),
-        panelGlassTint = Color(0xFF25252D),
-        border = Color(0xFF9EA3AD),
-        borderSoft = Color(0x669EA3AD),
-        borderHighlight = Color(0xD3D6DD),
-        glassTint = Color(0xFF111117),
-        textPrimary = Color(0xFFECEDF0),
-        textSecondary = Color(0xFFB6BAC1),
-        textMuted = Color(0xFF7D8189),
-        accent = Color(0xFFC2C6CD),          // brushed silver
-        silver = Color(0xFFAAB0B9),
-        onAccent = Color(0xFF0A0A0B),
-        onAccentContainer = Color(0xFFECEDF0),
-        accentContainer = Color(0x55C2C6CD),
-        accentGlow = Color(0x44C2C6CD)
-    )
 }

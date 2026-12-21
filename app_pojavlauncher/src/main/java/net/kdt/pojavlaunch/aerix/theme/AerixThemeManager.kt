@@ -224,7 +224,8 @@ object AerixThemeManager {
         }
     }
 
-    private fun extractVibrantAccent(bitmap: Bitmap): Color {
+    /** Dominant vibrant accent of a preview image; public so source wallpapers can theme from it. */
+    fun extractVibrantAccent(bitmap: Bitmap): Color {
         val width = bitmap.width
         val height = bitmap.height
         if (width <= 0 || height <= 0) return AerixSurface.accentDefault

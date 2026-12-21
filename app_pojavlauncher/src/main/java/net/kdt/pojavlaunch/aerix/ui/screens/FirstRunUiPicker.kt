@@ -178,12 +178,10 @@ internal fun FirstRunUiPickerHost() {
                     val title = when (theme) {
                         AerixUiTheme.DEFAULT -> stringResource(R.string.aerix_ui_theme_default)
                         AerixUiTheme.PREMIUM -> stringResource(R.string.aerix_ui_theme_premium)
-                        AerixUiTheme.BRO -> stringResource(R.string.aerix_ui_theme_bro)
                     }
                     val subtitle = when (theme) {
                         AerixUiTheme.DEFAULT -> stringResource(R.string.aerix_ui_theme_default_sub)
                         AerixUiTheme.PREMIUM -> stringResource(R.string.aerix_ui_theme_premium_sub)
-                        AerixUiTheme.BRO -> stringResource(R.string.aerix_ui_theme_bro_sub)
                     }
                     val focusColor by animateColorAsState(
                         if (active) accent else AerixSurface.panelTrack,

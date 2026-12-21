@@ -86,8 +86,6 @@ enum class LauncherSection {
     HOME,
     /** Dedicated Aerix Client (Minecraft 1.16.5 Testing Edition · Liquid Crystal Clear). */
     AERIX_CLIENT,
-    /** Dashboard Cosmetics: equip every slot of the cosmetics universe outside the game. */
-    COSMETICS,
     MUSICS,
     LIBRARY,
     SERVERS,
@@ -198,8 +196,6 @@ fun AerixNavigationRail(
                     selectedSection == LauncherSection.HOME, activeAccent, expandedRail, compactRail) { onNavigate(LauncherSection.HOME) }
                 RailIconItem(R.drawable.aerix_ic_client_crystal, "Aerix Client",
                     selectedSection == LauncherSection.AERIX_CLIENT, activeAccent, expandedRail, compactRail) { onNavigate(LauncherSection.AERIX_CLIENT) }
-                RailIconItem(R.drawable.aerix_ic_style_outlined, "Cosmetics",
-                    selectedSection == LauncherSection.COSMETICS, activeAccent, expandedRail, compactRail) { onNavigate(LauncherSection.COSMETICS) }
                 RailIconItem(R.drawable.aerix_ic_add, stringResource(R.string.create_instance),
                     selectedSection == LauncherSection.CREATE_INSTANCE, activeAccent, expandedRail, compactRail,
                     onClick = onCreateInstance, guideKey = AerixGuideState.CREATE)
