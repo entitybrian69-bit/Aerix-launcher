@@ -101,7 +101,7 @@ def main():
 
     # 5. Release version.
     version = read(os.path.join(ROOT, "version.properties")).strip()
-    check(version == "versionName=2.6.2", "version.properties must read 2.6.2, got %r" % version)
+    check(version == "versionName=2.6.2.1", "version.properties must read 2.6.2.1, got %r" % version)
 
     # 6. Cosmetics tab stays removed.
     rail = read(RAIL)

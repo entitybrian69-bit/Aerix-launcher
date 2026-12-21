@@ -7,9 +7,18 @@ name: Release CI
 # A marked push has to touch this file to be seen at all, so each release cuts a
 # one line note here recording what it shipped.
 #
-# RELEASE_MARK=2.6.2
+# RELEASE_MARK=2.6.2.1
 #
-# Last cut: v2.6.2 - fixes the 26.4 ARM64 startup crash (Android-built LWJGL shaderc natives with
+# Last cut: v2.6.2.1 - fixes the "No supported graphics backend" dialog on affected devices:
+# the GLFW EGL config walk now repairs the two driver behaviours that made it reject every
+# config (ES3-only EGL_RENDERABLE_TYPE reports and an uninitialized out-parameter on a failed
+# query), and a launch that still dies under OpenLTW gets one automatic retry on Emesis (GL 3.2
+# core, Sodium keeps working) or GL4ES, gated so the auto-selection rules cannot flip it back.
+# versionName gains a hotfix slot (2.6.2.1) and the versionCode moves to four slots so a
+# hotfix fits between 2.6.2 and 2.6.3; double-signed permanently so 2.6.2, 2.6.1, 2.6.0,
+# 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+#
+# Previous cut: v2.6.2 - fixes the 26.4 ARM64 startup crash (Android-built LWJGL shaderc natives with
 # the SPV symbol, substitutions-wired and cache-busted against stale glibc jars), adds the in-game
 # cosmetics universe (wings, tails, hats, halos, pets, trails, emotes, fist styles - equippable
 # from the profile, six slots, hot-applied), rebuilds the Wallpapers page as the 36-item source

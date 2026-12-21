@@ -1,15 +1,16 @@
 #!/usr/bin/env python3
-"""2.6.2 has to install over what people already have, and has to be the version it says it is.
+"""2.6.2.1 has to install over what people already have, and has to be the version it says it is.
 
 Three separate things decide whether an update lands, and all three must hold:
 
-1. **versionCode must go up.** It is derived from versionName in build.gradle, so 2.6.2 must produce
-   20602 > 20601 (2.6.1) so Android never refuses it as a downgrade.
+1. **versionCode must go up.** It is derived from versionName in build.gradle, so 2.6.2.1 must
+   produce 2060201 > 2060200 (2.6.2) so Android never refuses it as a downgrade - and the
+   four-slot layout keeps 2.6.3 (2060300) above the hotfix.
 2. **The in-app updater must accept the archive.** It must accept -noruntime suffixes and apply
    AOSP's single-signer vs. multi-signer compatibility rule via LauncherUpdatePolicy.canInstallOver.
 3. **Every release from 2.4.4 on is double-signed permanently.** The published 2.4.1 is
    multi-signed, and AOSP requires an identical signer set (`signaturesMatchExactly`) for updates
-   over a multi-signed package, so 2.6.2 carries both the current key and the retired key.
+   over a multi-signed package, so 2.6.2.1 carries both the current key and the retired key.
 """
 import sys
 from pathlib import Path
@@ -34,16 +35,17 @@ def check(condition, message):
 
 
 # ── 1. The version, and a versionCode that actually goes up ───────────────────────────────────
-check(version == "2.6.2", f"this release is 2.6.2, version.properties says {version}")
-check("def AERIX_VERSION_CODE = versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]"
-      in gradle,
+check(version == "2.6.2.1", f"this release is 2.6.2.1, version.properties says {version}")
+check("def AERIX_VERSION_CODE = versionParts[0] * 1000000 + versionParts[1] * 10000"
+      " + versionParts[2] * 100 + hotfix" in gradle,
       "the versionCode must keep deriving from versionName, or the two can drift apart")
 parts = [int(p) for p in version.split(".")]
-code = parts[0] * 10000 + parts[1] * 100 + parts[2]
-check(code == 20602, f"2.6.2 must be versionCode 20602, got {code}")
-check(code > 20601, "it must be above 2.6.1's 20601, or Android refuses it as a downgrade")
-check((ROOT / "docs/releases/v2.6.2.md").is_file(),
-      "the publish step requires docs/releases/v2.6.2.md and fails without it")
+hotfix = parts[3] if len(parts) > 3 else 0
+code = parts[0] * 1000000 + parts[1] * 10000 + parts[2] * 100 + hotfix
+check(code == 2060201, f"2.6.2.1 must be versionCode 2060201, got {code}")
+check(code > 2060200, "it must be above 2.6.2's 2060200, or Android refuses it as a downgrade")
+check((ROOT / "docs/releases/v2.6.2.1.md").is_file(),
+      "the publish step requires docs/releases/v2.6.2.1.md and fails without it")
 
 # ── 2. The in-app updater accepts the archive ────────────────────────────────────────────────
 check("fun versionMatchesTag(" in policy,
@@ -66,7 +68,7 @@ check("newSignatures.map { it.toCharsString() }.toSet()" not in updater,
 
 # ── 3. The release cut double-signs, on purpose and permanently ────────────────────────────────
 check("LEGACY=true" in release_wf,
-      "2.6.2 must be double-signed so it installs over 2.6.1, 2.6.0, 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, and 2.4.1 in place")
+      "2.6.2.1 must be double-signed so it installs over 2.6.2, 2.6.1, 2.6.0, 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, and 2.4.1 in place")
 check("leaked_cert_fingerprint.txt" in release_wf,
       "the workflow must still read the fingerprint record")
 check("does not carry the retired certificate" in release_wf,
@@ -96,9 +98,9 @@ if start is not None:
           + (offenders[0].strip() if offenders else ""))
 
 # ── The version reaches the places a player reads it ─────────────────────────────────────────
-notes = (ROOT / "docs/releases/v2.6.2.md").read_text()
-check("2.6.1" in notes and "2.4.1" in notes,
-      "the notes must explain in-place upgrading over 2.6.1 and 2.4.1")
+notes = (ROOT / "docs/releases/v2.6.2.1.md").read_text()
+check("2.6.2" in notes and "2.4.1" in notes,
+      "the notes must explain in-place upgrading over 2.6.2 and 2.4.1")
 
 # ── 4. A testing build must not pretend it can update itself ────────────────────────────────
 updater_src = (JAVA / "aerix/bridge/LauncherUpdater.kt").read_text()
@@ -124,5 +126,5 @@ if problems:
         print(f" - {problem}")
     sys.exit(1)
 
-print(f"release 2.6.2: versionCode {code}, the updater accepts its own archives, and the cut is "
-      "double-signed so existing 2.6.1/2.6.0/2.5.1/2.5.0/2.4.7/2.4.6/2.4.1 installs update in place")
+print(f"release 2.6.2.1: versionCode {code}, the updater accepts its own archives, and the cut is "
+      "double-signed so existing 2.6.2/2.6.1/2.6.0/2.5.1/2.5.0/2.4.7/2.4.6/2.4.1 installs update in place")
