@@ -67,6 +67,7 @@ object GraphicsBackendFallback {
     )
 
     /** True when the launch log ends in a graphics-backend failure instead of a running game. */
+    @JvmStatic
     fun latestLogFailedToOpenWindow(): Boolean {
         val log = File(Tools.DIR_GAME_HOME, "latestlog.txt")
         if (!log.isFile) return false
@@ -93,6 +94,7 @@ object GraphicsBackendFallback {
         else Renderers.GL4ES_RENDERER
 
     /** Written by the :game process, read by the launcher before the relaunch starts the game. */
+    @JvmStatic
     fun writePending() {
         runCatching {
             val flag = File(Tools.DIR_CACHE, FLAG_NAME)
@@ -108,6 +110,7 @@ object GraphicsBackendFallback {
      * reads the preference - the game process that hit the failure is about to die, so this is
      * the only process that can safely own the write.
      */
+    @JvmStatic
     fun consumePending(context: Context): Boolean {
         val flag = File(Tools.DIR_CACHE, FLAG_NAME)
         if (!flag.isFile) return false
@@ -140,6 +143,7 @@ object GraphicsBackendFallback {
      * must keep the fallback renderer the launcher chose - the pre-launch compatibility rules
      * are skipped for it. The marker is consumed here, so the next manual launch is normal.
      */
+    @JvmStatic
     fun consumeActiveAtLaunch(): Boolean {
         val marker = File(Tools.DIR_CACHE, ACTIVE_NAME)
         if (!marker.isFile) return false
