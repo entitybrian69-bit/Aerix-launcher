@@ -38,7 +38,7 @@ import net.kdt.pojavlaunch.Logger
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.instances.Instances
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
-import net.kdt.pojavlaunch.game.renderer.Renderers
+import net.kdt.pojavlaunch.game.renderer.def.Renderers
 import net.kdt.pojavlaunch.game.renderer.RendererDefaults
 import java.io.File
 import java.io.RandomAccessFile
