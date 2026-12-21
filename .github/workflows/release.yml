@@ -7,9 +7,18 @@ name: Release CI
 # A marked push has to touch this file to be seen at all, so each release cuts a
 # one line note here recording what it shipped.
 #
-# RELEASE_MARK=2.6.1
+# RELEASE_MARK=2.6.2
 #
-# Last cut: v2.6.1 - ships the client resource-pack v7 refresh (the crystal gear with white shine
+# Last cut: v2.6.2 - fixes the 26.4 ARM64 startup crash (Android-built LWJGL shaderc natives with
+# the SPV symbol, substitutions-wired and cache-busted against stale glibc jars), adds the in-game
+# cosmetics universe (wings, tails, hats, halos, pets, trails, emotes, fist styles - equippable
+# from the profile, six slots, hot-applied), rebuilds the Wallpapers page as the 36-item source
+# gallery from WallsFlow, MotionBGs and MoeWalls (original-quality downloads, live apply, the
+# preview's colour rethemes the launcher), renames the solid Premium theme to Dark and removes Bro,
+# and fixes stuck keys plus the fresh-install first-download ENOENT; double-signed permanently so
+# 2.6.1, 2.6.0, 2.5.1, 2.5.0, 2.4.7, 2.4.6, 2.4.5, 2.4.1, and older builds update in place.
+#
+# Previous cut: v2.6.1 - ships the client resource-pack v7 refresh (the crystal gear with white shine
 # sweeps, the trident thunder orbit flourish, and the light-gray GUI skin), and removes the Haptics
 # action-sound experiment from the tree entirely: its settings tab, the 21 bundled mini sounds, the
 # custom .ogg import and the sounds.json pack layer are gone, and installs that ran a development
