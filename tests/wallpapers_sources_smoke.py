@@ -76,6 +76,8 @@ def main():
     check("re-encode" in engine or "no re-encode" in engine or "Never resized" in engine
           or "never resized" in engine or "not resized" in engine,
           "engine must document that source files are not re-encoded")
+    check("parentFile?.mkdirs()" in engine,
+          "engine must create the clip folder before the first write (fresh-install ENOENT)")
 
     # 3. Screen: gallery only - chips and cards, no control bar, no old tabs.
     screen = read(SCREEN)
@@ -84,8 +86,10 @@ def main():
         check(needle in screen, "screen must contain %r" % needle)
     for gone in ("themeMotion", "backgroundBlur", "saveBackgroundOpacity",
                  "clipPicker", "showAnimations", "BundledClip", "WallpaperPresetCard",
-                 "aerix_wallpaper_solid_dark"):
+                 "aerix_wallpaper_solid_dark",
+                 "Animated Minecraft wallpapers from"):
         check(gone not in screen, "screen must no longer contain %r" % gone)
+    check('"Wallpapers"' in screen, "the page keeps its Wallpapers title")
 
     # 4. UI theme: Default and Dark only.
     prefs = read(PREFS)
@@ -95,7 +99,11 @@ def main():
     check('aerix_ui_theme_premium">Dark<' in strings, 'premium string must read "Dark"')
     check("aerix_ui_theme_bro" not in strings, "bro strings must be gone")
 
-    # 5. Cosmetics tab stays removed.
+    # 5. Release version.
+    version = read(os.path.join(ROOT, "version.properties")).strip()
+    check(version == "versionName=2.6.2", "version.properties must read 2.6.2, got %r" % version)
+
+    # 6. Cosmetics tab stays removed.
     rail = read(RAIL)
     shell = read(SHELL)
     check("COSMETICS" not in rail, "left rail must not declare COSMETICS")

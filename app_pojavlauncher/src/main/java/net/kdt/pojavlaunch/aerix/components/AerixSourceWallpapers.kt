@@ -190,6 +190,9 @@ object AerixSourceWallpapers {
     }
 
     private fun streamTo(urlString: String, target: File) {
+        // clipDir() is a plain File and never creates itself; a fresh install has no aerix_clips
+        // folder until the first import, so the folder must exist before the first write.
+        target.parentFile?.mkdirs()
         val connection = URL(urlString).openConnection() as HttpURLConnection
         connection.setRequestProperty("User-Agent", USER_AGENT)
         connection.connectTimeout = 15_000

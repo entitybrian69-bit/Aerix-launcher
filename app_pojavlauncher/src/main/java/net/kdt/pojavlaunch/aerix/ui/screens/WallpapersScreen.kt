@@ -111,16 +111,6 @@ fun WallpapersScreen(modifier: Modifier = Modifier) {
             fontSize = 22.sp,
             fontWeight = FontWeight.Black
         )
-        Text(
-            text = "Animated Minecraft wallpapers from WallsFlow, MotionBGs and MoeWalls. " +
-                "Tap a card to download the source's own file, apply it without a restart and " +
-                "let its colour retheme the launcher.",
-            color = AerixSurface.textSecondary,
-            fontSize = 11.sp,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
-
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(AerixSpacing.sm)
