@@ -101,20 +101,6 @@ public final class ResourcePackOptions {
         return toJsonArray(packs);
     }
 
-    /**
-     * Places {@code packId} at the very END of the list — the highest-priority slot (later
-     * entries override earlier ones). Used for the haptics sound layer: a user pack with its
-     * own {@code sounds.json} must never shadow the replaced action events.
-     */
-    public static String mergeTopPack(String raw, String packId, boolean enabled) {
-        List<String> packs = parseResourcePacks(raw);
-        packs.removeIf(p -> p.equals(packId));
-        if (enabled && packId != null && !packId.isEmpty()) {
-            packs.add(packId);
-        }
-        return toJsonArray(packs);
-    }
-
     public static String findRawValue(List<String> optionLines) {
         if (optionLines == null) return null;
         String raw = null;

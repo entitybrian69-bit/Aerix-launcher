@@ -118,7 +118,6 @@ import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.guide.AerixGuideState
 import net.kdt.pojavlaunch.aerix.guide.guideAnchor
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.ui.AerixNav
@@ -374,14 +373,14 @@ private fun HomeCharacterStage(
                 .fillMaxWidth()
                 .padding(horizontal = AerixSpacing.smPlus)
                 .clipToBounds()
-                .let { if (AerixSolidTheme.isSolid()) it else it.drawWithCache {
+                .drawWithCache {
                     val glow = Brush.radialGradient(
                         colors = listOf(accent.copy(alpha = 0.18f), Color.Transparent),
                         center = Offset(size.width * 0.5f, size.height * 0.58f),
                         radius = size.minDimension * 0.54f
                     )
                     onDrawBehind { drawRect(glow) }
-                } }
+                }
                 .pointerInput(account?.username) {
                     detectHorizontalDragGestures(
                         onDragStart = {

@@ -59,13 +59,11 @@ import net.kdt.pojavlaunch.aerix.components.MiraiSwitchSettingsCard
 import net.kdt.pojavlaunch.aerix.components.MiraiTitleAndSummary
 import net.kdt.pojavlaunch.aerix.components.SettingsCardColumn
 import net.kdt.pojavlaunch.aerix.perf.AerixPerfTuner
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.prefs.LauncherPreferences
 import net.kdt.pojavlaunch.utils.DisplayRefreshMode
 
-// The selected chip carries the launcher's accent, with the original warm gold kept only for
-// the default look; the solid themes restyle it silver/white.
-private fun perfSelectedColor() = AerixSolidTheme.current()?.accent ?: Color(0xFFFFB24A)
+private val PerfGold = Color(0xFFFFB24A)
+private val PerfCyan = Color(0xFF6FE3FF)
 
 @Composable
 fun PerformanceTabContent(activity: FragmentActivity) {
@@ -420,7 +418,7 @@ private fun PerfChip(label: String, selected: Boolean, onClick: () -> Unit) {
         fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
         modifier = Modifier
             .clip(shape)
-            .background(if (selected) perfSelectedColor() else Color.White.copy(alpha = 0.10f))
+            .background(if (selected) PerfGold else Color.White.copy(alpha = 0.10f))
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp)
     )

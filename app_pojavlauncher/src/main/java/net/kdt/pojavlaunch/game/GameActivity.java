@@ -1136,7 +1136,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
         if (mRecorder != null && mRecorder.isPanelOpen()) {
-            releaseHeldGameKey(event);
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
                     || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
@@ -1154,7 +1153,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
         // The menu is on top of the game and takes the back button: if the soft keyboard is up
         // inside In-Game Socials / Downloads it dismisses the keyboard first, then navigates back.
         if (mGameMenuOverlay != null && mGameMenuOverlay.isMenuShown()) {
-            releaseHeldGameKey(event);
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
                     || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
@@ -1174,7 +1172,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             return true;
         }
         if (mAerixClientOverlay != null && mAerixClientOverlay.isBlockingModalOpen()) {
-            releaseHeldGameKey(event);
             int keyCode = event.getKeyCode();
             if (keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
                     || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE) {
@@ -1192,7 +1189,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             return true;
         }
         if(isInEditor) {
-            releaseHeldGameKey(event);
             if(event.getKeyCode() == KeyEvent.KEYCODE_BACK) {
                 if(event.getAction() == KeyEvent.ACTION_DOWN) mControlLayout.askToExit(this);
                 return true;
@@ -1209,20 +1205,6 @@ public class GameActivity extends BaseActivity implements ControlButtonMenuListe
             }
         }
         return handleEvent;
-    }
-
-    /**
-     * A modal branch above is about to swallow this event instead of passing it to
-     * {@link GameView#processKeyEvent}. If the key's press already reached the game
-     * before the modal opened, its release must reach the game here - otherwise the
-     * game keeps the key pressed forever (the character keeps walking on its own).
-     * A no-op for keys the game was never told about.
-     */
-    private void releaseHeldGameKey(KeyEvent event) {
-        if (launcherGLView == null) return;
-        if (event.getAction() == KeyEvent.ACTION_UP) {
-            launcherGLView.releaseHeldKey(event.getKeyCode());
-        }
     }
 
     public static void switchKeyboardState(boolean panning) {

@@ -30,9 +30,7 @@ set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/context.c"
     COMPILE_DEFINITIONS "glfwSwapBuffers=aerixOriginalSwapBuffers")
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/egl_context.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
-    COMPILE_DEFINITIONS
-        "_glfwInitEGL=aerixOriginalInitEGL"
-        "eglGetConfigAttrib=aerix_eglGetConfigAttrib")
+    COMPILE_DEFINITIONS "_glfwInitEGL=aerixOriginalInitEGL")
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS
@@ -55,8 +53,7 @@ set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window_hook.c"
 target_sources(glfw PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_frame_hook.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_android_guard.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/egl_config_fix.c")
+    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c")
 target_include_directories(glfw PRIVATE
     "${AERIX_GLFW_SOURCE_DIR}"
     "${CMAKE_CURRENT_SOURCE_DIR}/fps"

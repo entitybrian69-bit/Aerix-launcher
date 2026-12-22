@@ -59,7 +59,6 @@ import net.kdt.pojavlaunch.aerix.theme.AerixLauncherTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 
 class ImportControlUiState {
     var fileName by mutableStateOf("")
@@ -150,21 +149,14 @@ fun ImportControlScreen(
                             modifier = Modifier
                                 .size(112.dp)
                                 .clip(RoundedCornerShape(24.dp))
-                                .let { m ->
-                                    // Solid themes go flat: one wash, no radial gradient.
-                                    if (AerixSolidTheme.isSolid()) {
-                                        m.background(accent.copy(alpha = 0.16f))
-                                    } else {
-                                        m.background(
-                                            Brush.radialGradient(
-                                                colors = listOf(
-                                                    accent.copy(alpha = 0.24f),
-                                                    AerixSurface.panelRaised.copy(alpha = 0.72f)
-                                                )
-                                            )
+                                .background(
+                                    Brush.radialGradient(
+                                        colors = listOf(
+                                            accent.copy(alpha = 0.24f),
+                                            AerixSurface.panelRaised.copy(alpha = 0.72f)
                                         )
-                                    }
-                                }
+                                    )
+                                )
                                 .border(
                                     BorderStroke(1.dp, AerixSurface.border),
                                     RoundedCornerShape(24.dp)

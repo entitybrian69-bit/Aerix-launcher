@@ -46,7 +46,6 @@ import net.kdt.pojavlaunch.aerix.components.liquidGlass
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.instances.Instances
 
 /**
@@ -172,33 +171,23 @@ fun AerixClientScreen(activity: FragmentActivity, onBack: () -> Unit) {
                             tint = if (isSelected) accent else AerixSurface.glassTint,
                             strength = if (isSelected) 1.0f else 0.90f
                         )
-                        .let { m ->
-                            // Solid themes go flat: no gradient, one solid fill.
-                            if (AerixSolidTheme.isSolid()) {
-                                m.background(
-                                    if (isSelected) accent.copy(alpha = 0.20f) else AerixSurface.panel,
-                                    rowShape
-                                )
-                            } else {
-                                m.background(
-                                    brush = Brush.linearGradient(
-                                        colors = if (isSelected) {
-                                            listOf(
-                                                Color.White.copy(alpha = 0.20f),
-                                                accent.copy(alpha = 0.14f),
-                                                AerixSurface.panelRaised
-                                            )
-                                        } else {
-                                            listOf(
-                                                Color.White.copy(alpha = 0.12f),
-                                                AerixSurface.panel
-                                            )
-                                        }
-                                    ),
-                                    shape = rowShape
-                                )
-                            }
-                        }
+                        .background(
+                            brush = Brush.linearGradient(
+                                colors = if (isSelected) {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.20f),
+                                        accent.copy(alpha = 0.14f),
+                                        AerixSurface.panelRaised
+                                    )
+                                } else {
+                                    listOf(
+                                        Color.White.copy(alpha = 0.12f),
+                                        AerixSurface.panel
+                                    )
+                                }
+                            ),
+                            shape = rowShape
+                        )
                         .clickable {
                             AerixClientStore.selectedClientVersion = spec.mcVersion
                             AerixClientStore.persist()
@@ -263,35 +252,24 @@ fun AerixClientScreen(activity: FragmentActivity, onBack: () -> Unit) {
                                     tint = if (installed == null) accent else AerixSurface.glassTint,
                                     strength = 0.95f
                                 )
-                                .let { m ->
-                                    // Solid themes go flat: no gradient, one solid fill.
-                                    if (AerixSolidTheme.isSolid()) {
-                                        m.background(
-                                            if (installed == null) accent.copy(alpha = 0.30f)
-                                            else Color.White.copy(alpha = 0.10f),
-                                            pillShape
+                                .background(
+                                    brush = if (installed == null) {
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                accent.copy(alpha = 0.42f),
+                                                AerixSurface.glassBlue.copy(alpha = 0.30f)
+                                            )
                                         )
                                     } else {
-                                        m.background(
-                                            brush = if (installed == null) {
-                                                Brush.horizontalGradient(
-                                                    listOf(
-                                                        accent.copy(alpha = 0.42f),
-                                                        AerixSurface.glassBlue.copy(alpha = 0.30f)
-                                                    )
-                                                )
-                                            } else {
-                                                Brush.horizontalGradient(
-                                                    listOf(
-                                                        Color.White.copy(alpha = 0.14f),
-                                                        Color.White.copy(alpha = 0.07f)
-                                                    )
-                                                )
-                                            },
-                                            shape = pillShape
+                                        Brush.horizontalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.14f),
+                                                Color.White.copy(alpha = 0.07f)
+                                            )
                                         )
-                                    }
-                                }
+                                    },
+                                    shape = pillShape
+                                )
                                 .clickable(enabled = !busy) {
                                     AerixClientStore.selectedClientVersion = spec.mcVersion
                                     AerixClientStore.persist()
@@ -342,19 +320,15 @@ fun AerixClientScreen(activity: FragmentActivity, onBack: () -> Unit) {
                                         tint = AerixSurface.glassTint,
                                         strength = 0.9f
                                     )
-                                    .let { m ->
-                                        // Solid themes go flat: no gradient, one solid fill.
-                                        if (AerixSolidTheme.isSolid()) m.background(Color.White.copy(alpha = 0.10f), pillShape)
-                                        else m.background(
-                                            brush = Brush.horizontalGradient(
-                                                listOf(
-                                                    Color.White.copy(alpha = 0.14f),
-                                                    AerixSurface.glassBlue.copy(alpha = 0.22f)
-                                                )
-                                            ),
-                                            shape = pillShape
-                                        )
-                                    }
+                                    .background(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                Color.White.copy(alpha = 0.14f),
+                                                AerixSurface.glassBlue.copy(alpha = 0.22f)
+                                            )
+                                        ),
+                                        shape = pillShape
+                                    )
                                     .clickable(enabled = !busy && !AerixClientInstaller.isUpdatingMods) {
                                         scope.launch {
                                             val summary = AerixClientInstaller.updateOwnMods(activity, installed)
@@ -395,19 +369,15 @@ fun AerixClientScreen(activity: FragmentActivity, onBack: () -> Unit) {
                                         tint = accent,
                                         strength = 1.0f
                                     )
-                                    .let { m ->
-                                        // Solid themes go flat: no gradient, one solid fill.
-                                        if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.45f), pillShape)
-                                        else m.background(
-                                            brush = Brush.horizontalGradient(
-                                                listOf(
-                                                    accent.copy(alpha = 0.55f),
-                                                    AerixSurface.glassBlue.copy(alpha = 0.38f)
-                                                )
-                                            ),
-                                            shape = pillShape
-                                        )
-                                    }
+                                    .background(
+                                        brush = Brush.horizontalGradient(
+                                            listOf(
+                                                accent.copy(alpha = 0.55f),
+                                                AerixSurface.glassBlue.copy(alpha = 0.38f)
+                                            )
+                                        ),
+                                        shape = pillShape
+                                    )
                                     .clickable(enabled = !busy) {
                                         AerixClientStore.selectedClientVersion = spec.mcVersion
                                         AerixClientStore.persist()

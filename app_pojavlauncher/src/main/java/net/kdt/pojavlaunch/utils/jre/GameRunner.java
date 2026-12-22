@@ -298,12 +298,7 @@ public class GameRunner {
         // wrong, which is exactly what the compatibility switches below used to band-aid one symptom
         // at a time. Choosing from what is actually packaged means a stripped build is never told to
         // start on a renderer whose libraries it does not carry.
-        // The automatic graphics-backend retry has already picked a renderer that can open a
-        // window on this device. The rules below would put OpenLTW back (it is the version
-        // default, and Sodium asks for it), which would re-run the failure that just happened,
-        // so the retry session keeps what the launcher chose and the marker dies with it.
-        boolean fallbackRetry = net.kdt.pojavlaunch.aerix.bridge.GraphicsBackendFallback.consumeActiveAtLaunch();
-        if(!fallbackRetry && !versionInfo.disableRendererChecks
+        if(!versionInfo.disableRendererChecks
                 && !Tools.isValidString(instance.renderer)
                 && RendererDefaults.appliesToAutoSelection(renderer)) {
             String versionDefault = RendererDefaults.launchTagForVersion(versionInfo, versionId);
@@ -324,7 +319,7 @@ public class GameRunner {
 
         // Never silently replace an explicit per-instance choice. Follow Global retains the
         // existing compatibility switches; unsupported explicit choices may fail at runtime.
-        if(!fallbackRetry && !versionInfo.disableRendererChecks && !Tools.isValidString(instance.renderer)) {
+        if(!versionInfo.disableRendererChecks && !Tools.isValidString(instance.renderer)) {
             // Switch renderer to GL4ES when running a compat context version on LTW
             if(isCompatContext(versionInfo) && !hasAngelica(gamedir) && renderer instanceof GLESRenderSpec.LTWRenderSpec) {
                 switchRendererIfSupported(true, GameRenderer.getKnownRenderer(Renderers.GL4ES_RENDERER), gameRenderer, activity, 0);
@@ -536,19 +531,6 @@ public class GameRunner {
         // Tools.RELAUNCH_GRACE_MS. Every other exit path out of this process already waited
         // (PojavLaunchBridge, GameActivity.switchAccount); this one, which is the path every normal
         // game exit takes, did not.
-        //
-        // A launch that died because the graphics backend could not open a window comes back
-        // instead: the launcher consumes the pending flag, moves to the compatibility renderer
-        // and starts the game again. Only OpenLTW failures write the flag, so the retry happens
-        // at most once and a second failure just ends normally.
-        if (Renderers.LTW_RENDERER.equals(activeRenderer.tag())
-                && net.kdt.pojavlaunch.aerix.bridge.GraphicsBackendFallback.latestLogFailedToOpenWindow()) {
-            Logger.appendToLog("Aerix: graphics backend failed to open a window under OpenLTW; "
-                    + "asking the launcher to retry on the compatibility renderer");
-            net.kdt.pojavlaunch.aerix.bridge.GraphicsBackendFallback.writePending();
-            Tools.restartLauncherActivityAndLaunchThenExit(activity, null);
-            return;
-        }
         Tools.restartLauncherActivityThenExit(activity);
     }
 

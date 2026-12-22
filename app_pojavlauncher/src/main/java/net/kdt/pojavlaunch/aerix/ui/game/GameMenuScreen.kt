@@ -108,7 +108,6 @@ import net.kdt.pojavlaunch.authenticator.AuthType
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.loading.AerixLoadingWallpaper
 
 /** The pages of the in-game menu. */
@@ -884,15 +883,11 @@ private fun AccountStage(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .let { m ->
-                        // Solid themes go flat: no halo, one wash.
-                        if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.10f))
-                        else m.background(
-                            Brush.radialGradient(
-                                listOf(accent.copy(alpha = 0.18f), Color.Transparent)
-                            )
+                    .background(
+                        Brush.radialGradient(
+                            listOf(accent.copy(alpha = 0.18f), Color.Transparent)
                         )
-                    }
+                    )
             )
             AerixSkinPreview3D(
                 account = account,

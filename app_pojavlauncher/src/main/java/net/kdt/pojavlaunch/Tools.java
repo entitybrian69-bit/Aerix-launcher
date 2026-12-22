@@ -1109,20 +1109,6 @@ public final class Tools {
         MAIN_HANDLER.postDelayed(Tools::fullyExit, RELAUNCH_GRACE_MS);
     }
 
-    /**
-     * Brings the launcher back with a request to start the game again, then ends this process -
-     * the same grace as {@link #restartLauncherActivityThenExit}, on the same helper contract:
-     * restart first, kill on the delay, never back to back. Used by the graphics-backend
-     * fallback, where the game has to come back up on a different renderer instead of just
-     * closing.
-     *
-     * @param accountKey the account the game should come back as, or null to keep the current one
-     */
-    public static void restartLauncherActivityAndLaunchThenExit(Context context, String accountKey) {
-        restartLauncherActivityAndLaunch(context, accountKey);
-        MAIN_HANDLER.postDelayed(Tools::fullyExit, RELAUNCH_GRACE_MS);
-    }
-
     /** Extra asking the launcher to start the game again as soon as it is up. */
     public static final String EXTRA_RELAUNCH_GAME = "aerix.relaunchGame";
     /** Extra naming the account the game should come back as; its accounts file name. */

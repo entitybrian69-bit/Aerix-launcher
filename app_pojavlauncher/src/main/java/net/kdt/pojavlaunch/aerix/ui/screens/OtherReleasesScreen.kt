@@ -20,7 +20,6 @@ import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.aerix.bridge.AssetType
 import net.kdt.pojavlaunch.aerix.bridge.PojavAssetBridge
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
-import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.ui.LauncherSection
 
@@ -81,11 +80,7 @@ private fun TeamReleaseCard(activity: FragmentActivity, project: TeamRelease, na
     var error by remember { mutableStateOf<String?>(null) }
     val icon = rememberRemoteBitmap(project.iconUrl)
     Surface(shape = RoundedCornerShape(22.dp), color = AerixSurface.panel) {
-        Column(Modifier.let { m ->
-                // Solid themes go flat: one wash, no gradient.
-                if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.08f))
-                else m.background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.13f), AerixSurface.panel)))
-            }
+        Column(Modifier.background(Brush.verticalGradient(listOf(accent.copy(alpha = 0.13f), AerixSurface.panel)))
             .padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             BoxWithConstraints {
                 val artwork: @Composable () -> Unit = {

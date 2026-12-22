@@ -204,7 +204,7 @@ fun LiquidCrystalPrimaryButton(
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * LIVE ANIMATED CAPE SWATCH (Used inside the Animated Cape Grid on the Right)
+ * LIVE ANIMATED CAPE SWATCH (Used inside the 15-Cape Grid on the Right)
  * ═══════════════════════════════════════════════════════════════════════════ */
 @Composable
 fun AnimatedCapePreviewSwatch(

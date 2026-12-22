@@ -46,14 +46,6 @@ enum class AerixColorTheme { AERIX, CUSTOM }
  */
 enum class AerixLauncherUiStyle(val label: String) { PREMIUM("Old UI (dashboard)"), CLEAN("New UI (hero)") }
 
-/**
- * Solid dashboard looks. The default springs from the wallpaper + glass look; the two solid
- * themes are flat matte panels, silver/white accents and no red, so a solid look never shows
- * an orange-ish preset accent. Themes are dashboard-only in this update.
- * [PREMIUM] is the solid black look, shown as "Dark".
- */
-enum class AerixUiTheme(val label: String) { DEFAULT("Default"), PREMIUM("Dark") }
-
 /** Page transition types, from mirai utils/animation/TransitionAnimationType.kt. */
 enum class AerixTransitionType { CLOSE, JELLY_BOUNCE, BOUNCE, SLICE_IN }
 
@@ -69,8 +61,6 @@ object AerixPreferences {
     const val KEY_CUSTOM_COLOR = "launcherCustomColor"
     const val KEY_BACKGROUND_OPACITY = "launcherBackgroundOpacity"
     const val KEY_UI_STYLE = "launcherUiStyle"
-    const val KEY_UI_THEME = "launcherUiTheme"
-    const val KEY_UI_PROMPT_SHOWN = "aerixFirstRunUiPromptShown"
     const val KEY_FULL_SCREEN = "launcherFullScreen"
     const val KEY_ANIMATE_SPEED = "launcherAnimateSpeed"
     const val KEY_SELECTED_WALLPAPER = "selected_wallpaper_id"
@@ -135,14 +125,6 @@ object AerixPreferences {
         private set
     /** The dashboard skin, as state so switching it recomposes the shell instead of restarting it. */
     var uiStyle by mutableStateOf(AerixLauncherUiStyle.CLEAN)
-        private set
-
-    /** The solid look for the dashboard, as state so switching it recomposes the home page. */
-    var uiTheme by mutableStateOf(AerixUiTheme.DEFAULT)
-        private set
-
-    /** True once the first-run UI picker has been answered. */
-    var uiPromptShown by mutableStateOf(false)
         private set
 
     var fullScreen by mutableStateOf(true)
@@ -242,17 +224,6 @@ object AerixPreferences {
         uiStyle = runCatching {
             AerixLauncherUiStyle.valueOf(p.getString(KEY_UI_STYLE, AerixLauncherUiStyle.CLEAN.name)!!)
         }.getOrDefault(AerixLauncherUiStyle.CLEAN)
-        uiTheme = runCatching {
-            AerixUiTheme.valueOf(p.getString(KEY_UI_THEME, AerixUiTheme.DEFAULT.name)!!)
-        }.getOrDefault(AerixUiTheme.DEFAULT)
-        // Existing installs already chose a layout style: they are not fresh downloads, so the
-        // first-run picker never appears for them. A fresh install has no style key of its own,
-        // so the picker shows once.
-        val hadUiStyleChoice = p.contains(KEY_UI_STYLE)
-        uiPromptShown = p.getBoolean(KEY_UI_PROMPT_SHOWN, false) || hadUiStyleChoice
-        if (hadUiStyleChoice && !p.getBoolean(KEY_UI_PROMPT_SHOWN, false)) {
-            edit { putBoolean(KEY_UI_PROMPT_SHOWN, true) }
-        }
         animateSpeed = p.getInt(KEY_ANIMATE_SPEED, DEFAULT_ANIMATE_SPEED).coerceIn(0, 10)
         selectedWallpaper = p.getString(KEY_SELECTED_WALLPAPER, DEFAULT_WALLPAPER) ?: DEFAULT_WALLPAPER
         lastSection = p.getString(KEY_LAST_SECTION, "HOME") ?: "HOME"
@@ -318,18 +289,6 @@ object AerixPreferences {
 
     /** True while the flat, tight layout is on; call sites read it as Compose state. */
     val uiIsClean: Boolean get() = uiStyle == AerixLauncherUiStyle.CLEAN
-
-    /** Switch the solid look. Compose state, so the home page recomposes without a restart. */
-    fun saveUiTheme(value: AerixUiTheme) {
-        if (uiTheme == value) return
-        uiTheme = value
-        edit { putString(KEY_UI_THEME, value.name) }
-    }
-
-    fun saveUiPromptShown(value: Boolean) {
-        uiPromptShown = value
-        edit { putBoolean(KEY_UI_PROMPT_SHOWN, value) }
-    }
 
     fun savePinnedJson(value: String) {
         pinnedJson = value
