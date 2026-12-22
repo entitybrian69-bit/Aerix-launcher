@@ -109,6 +109,7 @@ import net.kdt.pojavlaunch.PojavApplication
 import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.Tools
 import net.kdt.pojavlaunch.aerix.bridge.AerixColorTheme
+import net.kdt.pojavlaunch.aerix.bridge.AerixUiTheme
 import net.kdt.pojavlaunch.aerix.bridge.AerixPreferences
 import net.kdt.pojavlaunch.aerix.bridge.AerixTransitionType
 import net.kdt.pojavlaunch.aerix.bridge.AssetPlatform
@@ -464,7 +465,7 @@ private fun RendererTabContent(activity: FragmentActivity) {
             Text(
                 text = "Renderer plugins: $pluginStatus",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (pluginStatus == "all detected") AerixSurface.textSecondary else Color(0xFFFFC46B)
+                color = if (pluginStatus == "all detected") AerixSurface.textSecondary else AerixSurface.accent
             )
 
             SettingsCardColumn(modifier = Modifier.fillMaxWidth()) {
@@ -1039,6 +1040,10 @@ private fun LauncherTabContent(activity: FragmentActivity) {
         AerixColorTheme.AERIX.name to aerixLabel,
         AerixColorTheme.CUSTOM.name to customLabel
     )
+    val uiThemeLabels = listOf(
+        AerixUiTheme.DEFAULT.name to stringResource(R.string.aerix_ui_theme_default),
+        AerixUiTheme.PREMIUM.name to stringResource(R.string.aerix_ui_theme_premium)
+    )
     val downloadSourceSetting = remember {
         PojavSettingsBridge.misc.settings.filterIsInstance<PojavSetting.Choice>().firstOrNull { it.key == "downloadSource" }
     }
@@ -1068,6 +1073,25 @@ private fun LauncherTabContent(activity: FragmentActivity) {
         contentPadding = PaddingValues(bottom = AerixSpacing.xxl),
         verticalArrangement = Arrangement.spacedBy(AerixSpacing.md)
     ) {
+        // UI theme: the solid black/silver dashboard looks. Dashboard only in this update.
+        item {
+            SettingsCardColumn(modifier = Modifier.fillMaxWidth()) {
+                MiraiListSettingsCard(
+                    position = CardPosition.Single,
+                    items = uiThemeLabels,
+                    currentId = AerixPreferences.uiTheme.name,
+                    defaultId = AerixUiTheme.DEFAULT.name,
+                    title = stringResource(R.string.aerix_settings_ui_theme),
+                    summary = stringResource(R.string.aerix_settings_ui_theme_sub),
+                    getItemText = { it.second },
+                    getItemId = { it.first },
+                    onValueChange = { item ->
+                        AerixPreferences.saveUiTheme(AerixUiTheme.valueOf(item.first))
+                    }
+                )
+            }
+        }
+
         // Discord Rich Presence: what your own profile shows while the launcher is open.
         item {
             DiscordPresenceSettingsCard()

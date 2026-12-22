@@ -78,14 +78,18 @@ import net.kdt.pojavlaunch.R
 import net.kdt.pojavlaunch.aerix.booster.AerixGameBooster
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 
-/** Identity colours of the deck: molten gold for power, cold cyan for measurement. */
-private val BoosterGold = Color(0xFFFFB24A)
-private val BoosterGoldSoft = Color(0xFFFFD9A0)
-private val BoosterCyan = Color(0xFF6FE3FF)
-private val BoosterCard = Color(0xFF0B1A24)
-private val BoosterCardEdge = Color(0x59FFD9A0)
+/**
+ * Identity colours of the deck: molten gold for power, cold cyan for measurement. The solid
+ * themes restyle these in the silver accent so the deck matches the rest of the launcher.
+ */
+private fun boosterGold(): Color = AerixSolidTheme.current()?.accent ?: Color(0xFFFFB24A)
+private fun boosterGoldSoft(): Color = AerixSolidTheme.current()?.silver ?: Color(0xFFFFD9A0)
+private fun boosterCyan(): Color = AerixSolidTheme.current()?.silver ?: Color(0xFF6FE3FF)
+private fun boosterCard(): Color = AerixSolidTheme.current()?.panel ?: Color(0xFF0B1A24)
+private fun boosterCardEdge(): Color = AerixSolidTheme.current()?.borderSoft ?: Color(0x59FFD9A0)
 
 /**
  * The booster deck.
@@ -128,11 +132,15 @@ fun GameBoosterScreen(accent: Color, onBack: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(AerixSurface.canvas, lerp(AerixSurface.canvas, Color.Black, 0.35f))
+            .let { m ->
+                // Solid themes go flat: no vertical fade, one canvas colour.
+                if (AerixSolidTheme.isSolid()) m.background(AerixSurface.canvas)
+                else m.background(
+                    Brush.verticalGradient(
+                        listOf(AerixSurface.canvas, lerp(AerixSurface.canvas, Color.Black, 0.35f))
+                    )
                 )
-            )
+            }
             .padding(horizontal = AerixSpacing.mdPlus, vertical = AerixSpacing.sm)
     ) {
         BoosterHeader(entered = entered, onBack = onBack)
@@ -173,7 +181,7 @@ fun GameBoosterScreen(accent: Color, onBack: () -> Unit) {
                 title = stringResource(R.string.aerix_booster_graph_fps),
                 valueText = "${AerixGameBooster.fps}",
                 samples = AerixGameBooster.fpsHistory,
-                color = BoosterCyan,
+                color = boosterCyan(),
                 max = 240f,
                 entered = entered,
                 modifier = Modifier.weight(1f)
@@ -183,7 +191,7 @@ fun GameBoosterScreen(accent: Color, onBack: () -> Unit) {
                 valueText = if (AerixGameBooster.temperatureC.isNaN()) "--°C"
                     else "%.0f°C".format(AerixGameBooster.temperatureC),
                 samples = AerixGameBooster.tempHistory,
-                color = BoosterGold,
+                color = boosterGold(),
                 max = 60f,
                 entered = entered,
                 modifier = Modifier.weight(1f)
@@ -214,15 +222,15 @@ private fun BoosterHeader(entered: Boolean, onBack: () -> Unit) {
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(BoosterGold.copy(alpha = 0.14f))
-                    .border(1.dp, BoosterGold.copy(alpha = 0.45f), CircleShape)
+                    .background(boosterGold().copy(alpha = 0.14f))
+                    .border(1.dp, boosterGold().copy(alpha = 0.45f), CircleShape)
                     .clickable(role = Role.Button, onClick = onBack),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     painter = painterResource(R.drawable.aerix_ic_arrow_back),
                     contentDescription = null,
-                    tint = BoosterGold,
+                    tint = boosterGold(),
                     modifier = Modifier.size(18.dp)
                 )
             }
@@ -244,15 +252,15 @@ private fun BoosterHeader(entered: Boolean, onBack: () -> Unit) {
             // The status pill repeats what the last action actually did.
             Text(
                 text = AerixGameBooster.lastAction,
-                color = BoosterGoldSoft,
+                color = boosterGoldSoft(),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clip(RoundedCornerShape(AerixRadii.control))
-                    .background(BoosterGold.copy(alpha = 0.12f))
-                    .border(1.dp, BoosterGold.copy(alpha = 0.35f), RoundedCornerShape(AerixRadii.control))
+                    .background(boosterGold().copy(alpha = 0.12f))
+                    .border(1.dp, boosterGold().copy(alpha = 0.35f), RoundedCornerShape(AerixRadii.control))
                     .padding(horizontal = AerixSpacing.smPlus, vertical = 6.dp)
             )
         }
@@ -272,12 +280,16 @@ private fun BoosterPanel(entered: Boolean, delayMillis: Int, content: @Composabl
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(AerixRadii.panel))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(BoosterCard, lerp(BoosterCard, Color.Black, 0.25f))
+                .let { m ->
+                    // Solid themes go flat: one panel colour, no card gradient.
+                    if (AerixSolidTheme.isSolid()) m.background(boosterCard())
+                    else m.background(
+                        Brush.verticalGradient(
+                            listOf(boosterCard(), lerp(boosterCard(), Color.Black, 0.25f))
+                        )
                     )
-                )
-                .border(1.dp, BoosterCardEdge, RoundedCornerShape(AerixRadii.panel))
+                }
+                .border(1.dp, boosterCardEdge(), RoundedCornerShape(AerixRadii.panel))
                 .padding(AerixSpacing.smPlus),
             contentAlignment = Alignment.Center
         ) {
@@ -323,16 +335,16 @@ private fun FpsGauge(compact: Boolean) {
                 startAngle = 0f, sweepAngle = 360f, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = stroke
             )
-            // FPS progress, cyan into gold.
+            // FPS progress, cyan into gold (the solid themes sweep in silver tones instead).
             drawArc(
-                brush = Brush.sweepGradient(listOf(BoosterCyan, BoosterGold)),
+                brush = Brush.sweepGradient(listOf(boosterCyan(), boosterGold())),
                 startAngle = -90f, sweepAngle = 360f * progress, useCenter = false,
                 topLeft = topLeft, size = arcSize, style = stroke
             )
             // The turning energy arc, clipped to a quarter, glowing.
             rotate(degrees = rotation) {
                 drawArc(
-                    color = BoosterGold.copy(alpha = 0.55f * glow),
+                    color = boosterGold().copy(alpha = 0.55f * glow),
                     startAngle = 20f, sweepAngle = 70f, useCenter = false,
                     topLeft = topLeft, size = arcSize,
                     style = Stroke(width = stroke.width * 2.2f, cap = StrokeCap.Round)
@@ -368,14 +380,14 @@ private fun FpsGauge(compact: Boolean) {
             )
             Text(
                 text = stringResource(R.string.aerix_booster_graph_fps),
-                color = BoosterCyan,
+                color = boosterCyan(),
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
                 text = if (boosting) stringResource(R.string.aerix_booster_boosting)
                     else stringResource(R.string.aerix_booster_standing_by),
-                color = BoosterGoldSoft,
+                color = boosterGoldSoft(),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -404,7 +416,7 @@ private fun ModeGrid(accent: Color, compact: Boolean) {
                         AerixGameBooster.Mode.PERFORMANCE -> R.drawable.ic_px_zap
                         AerixGameBooster.Mode.TURBO -> R.drawable.aerix_ic_flame
                     }
-                    val edge = if (selected) BoosterGold else Color.White.copy(alpha = 0.14f)
+                    val edge = if (selected) boosterGold() else Color.White.copy(alpha = 0.14f)
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -412,7 +424,7 @@ private fun ModeGrid(accent: Color, compact: Boolean) {
                             .graphicsLayer { scaleX = scale; scaleY = scale }
                             .clip(RoundedCornerShape(AerixRadii.control))
                             .background(
-                                if (selected) BoosterGold.copy(alpha = 0.18f)
+                                if (selected) boosterGold().copy(alpha = 0.18f)
                                 else Color.White.copy(alpha = 0.05f)
                             )
                             .border(1.dp, edge, RoundedCornerShape(AerixRadii.control))
@@ -423,13 +435,13 @@ private fun ModeGrid(accent: Color, compact: Boolean) {
                         Icon(
                             painter = painterResource(icon),
                             contentDescription = null,
-                            tint = if (selected) BoosterGold else AerixSurface.textSecondary,
+                            tint = if (selected) boosterGold() else AerixSurface.textSecondary,
                             modifier = Modifier.size(if (compact) 16.dp else 19.dp)
                         )
                         Spacer(Modifier.width(AerixSpacing.xs))
                         Text(
                             text = mode.label,
-                            color = if (selected) BoosterGoldSoft else AerixSurface.textPrimary,
+                            color = if (selected) boosterGoldSoft() else AerixSurface.textPrimary,
                             fontSize = if (compact) 11.sp else 12.5.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
@@ -519,8 +531,8 @@ private fun BoosterSwitchCard(
             .fillMaxWidth()
             .height(if (compact) 46.dp else 52.dp)
             .clip(shape)
-            .background(if (checked) BoosterGold.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.04f))
-            .border(1.dp, if (checked) BoosterGold.copy(alpha = 0.38f) else Color.White.copy(alpha = 0.10f), shape)
+            .background(if (checked) boosterGold().copy(alpha = 0.10f) else Color.White.copy(alpha = 0.04f))
+            .border(1.dp, if (checked) boosterGold().copy(alpha = 0.38f) else Color.White.copy(alpha = 0.10f), shape)
             .clickable(role = Role.Switch) { onToggle(!checked) }
             .padding(horizontal = AerixSpacing.smPlus),
         verticalAlignment = Alignment.CenterVertically
@@ -529,13 +541,13 @@ private fun BoosterSwitchCard(
             modifier = Modifier
                 .size(if (compact) 26.dp else 30.dp)
                 .clip(RoundedCornerShape(AerixRadii.compact))
-                .background(if (checked) BoosterGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f)),
+                .background(if (checked) boosterGold().copy(alpha = 0.22f) else Color.White.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 painter = painterResource(iconRes),
                 contentDescription = null,
-                tint = if (checked) BoosterGold else AerixSurface.textSecondary,
+                tint = if (checked) boosterGold() else AerixSurface.textSecondary,
                 modifier = Modifier.size(if (compact) 15.dp else 17.dp)
             )
         }
@@ -551,7 +563,7 @@ private fun BoosterSwitchCard(
             )
             Text(
                 text = state,
-                color = if (checked) BoosterGoldSoft else AerixSurface.textMuted,
+                color = if (checked) boosterGoldSoft() else AerixSurface.textMuted,
                 fontSize = 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1
@@ -562,7 +574,7 @@ private fun BoosterSwitchCard(
             onCheckedChange = onToggle,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = AerixSurface.onAccent,
-                checkedTrackColor = BoosterGold,
+                checkedTrackColor = boosterGold(),
                 uncheckedThumbColor = AerixSurface.textSecondary,
                 uncheckedTrackColor = AerixSurface.panelTrack,
                 uncheckedBorderColor = AerixSurface.borderSoft
@@ -594,8 +606,8 @@ private fun MiniGraph(
             modifier = Modifier
                 .height(84.dp)
                 .clip(shape)
-                .background(BoosterCard)
-                .border(1.dp, BoosterCardEdge, shape)
+                .background(boosterCard())
+                .border(1.dp, boosterCardEdge(), shape)
                 .padding(horizontal = AerixSpacing.sm, vertical = 6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -620,7 +632,7 @@ private fun MiniGraph(
                 if (max == 60f) {
                     val y = h * (1f - 42f / max)
                     drawLine(
-                        color = BoosterGold.copy(alpha = 0.35f),
+                        color = boosterGold().copy(alpha = 0.35f),
                         start = androidx.compose.ui.geometry.Offset(0f, y),
                         end = androidx.compose.ui.geometry.Offset(w, y),
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(8f, 8f))
@@ -673,21 +685,21 @@ private fun FrameTimeGraph(
             modifier = Modifier
                 .height(84.dp)
                 .clip(shape)
-                .background(BoosterCard)
-                .border(1.dp, BoosterCardEdge, shape)
+                .background(boosterCard())
+                .border(1.dp, boosterCardEdge(), shape)
                 .padding(horizontal = AerixSpacing.sm, vertical = 6.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = stringResource(R.string.aerix_booster_graph_frametime),
-                    color = BoosterCyan,
+                    color = boosterCyan(),
                     fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
                     text = if (smooth < 0) "--" else "$smooth% ≤16ms",
-                    color = if (smooth >= 90) AerixSurface.textPrimary else BoosterGold,
+                    color = if (smooth >= 90) AerixSurface.textPrimary else boosterGold(),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold
                 )
@@ -703,16 +715,16 @@ private fun FrameTimeGraph(
                     val barH = frac * this.size.height * 0.92f
                     val x = (i - 1) * barWidth
                     drawRect(
-                        color = if (i <= 16) BoosterCyan.copy(alpha = 0.75f)
-                            else if (i <= 33) BoosterGold.copy(alpha = 0.55f)
-                            else BoosterGold.copy(alpha = 0.25f),
+                        color = if (i <= 16) boosterCyan().copy(alpha = 0.75f)
+                            else if (i <= 33) boosterGold().copy(alpha = 0.55f)
+                            else boosterGold().copy(alpha = 0.25f),
                         topLeft = androidx.compose.ui.geometry.Offset(x + barWidth * 0.15f, this.size.height - barH),
                         size = androidx.compose.ui.geometry.Size(barWidth * 0.7f, barH)
                     )
                 }
                 val x16 = 16f / shown * this.size.width
                 drawLine(
-                    color = BoosterCyan.copy(alpha = 0.35f),
+                    color = boosterCyan().copy(alpha = 0.35f),
                     start = androidx.compose.ui.geometry.Offset(x16, 0f),
                     end = androidx.compose.ui.geometry.Offset(x16, this.size.height),
                     strokeWidth = 2f,
@@ -749,7 +761,7 @@ private fun BoostButton(burst: Float, onBoost: () -> Unit, modifier: Modifier = 
                     val t = (burst - ring * 0.18f).coerceIn(0f, 1f)
                     if (t <= 0f) continue
                     drawCircle(
-                        color = BoosterGold.copy(alpha = (1f - t) * 0.7f),
+                        color = boosterGold().copy(alpha = (1f - t) * 0.7f),
                         radius = this.size.minDimension * (0.35f + t * 1.15f),
                         center = androidx.compose.ui.geometry.Offset(cx, cy),
                         style = Stroke(width = 6f + 10f * (1f - t))
@@ -762,12 +774,16 @@ private fun BoostButton(burst: Float, onBoost: () -> Unit, modifier: Modifier = 
                 .fillMaxSize()
                 .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
                 .clip(shape)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(lerp(BoosterGold, Color(0xFFE08A2E), 0.25f), BoosterGold, BoosterGoldSoft)
+                .let { m ->
+                    // Solid themes go flat: one solid fill, no button gradient.
+                    if (AerixSolidTheme.isSolid()) m.background(boosterGold())
+                    else m.background(
+                        Brush.horizontalGradient(
+                            listOf(lerp(boosterGold(), Color(0xFFE08A2E), 0.25f), boosterGold(), boosterGoldSoft())
+                        )
                     )
-                )
-                .border(2.dp, BoosterGoldSoft.copy(alpha = glow), shape)
+                }
+                .border(2.dp, boosterGoldSoft().copy(alpha = glow), shape)
                 .clickable(interactionSource = interaction, indication = null, role = Role.Button, onClick = onBoost),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
@@ -775,13 +791,13 @@ private fun BoostButton(burst: Float, onBoost: () -> Unit, modifier: Modifier = 
             Icon(
                 painter = painterResource(R.drawable.aerix_ic_flame),
                 contentDescription = null,
-                tint = Color(0xFF3A2400),
+                tint = if (AerixSolidTheme.isSolid()) AerixSurface.onAccent else Color(0xFF3A2400),
                 modifier = Modifier.size(22.dp)
             )
             Spacer(Modifier.width(AerixSpacing.sm))
             Text(
                 text = stringResource(R.string.aerix_booster_boost),
-                color = Color(0xFF3A2400),
+                color = if (AerixSolidTheme.isSolid()) AerixSurface.onAccent else Color(0xFF3A2400),
                 fontSize = 22.sp,
                 fontWeight = FontWeight.Black
             )

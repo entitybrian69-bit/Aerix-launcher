@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -1024,7 +1025,7 @@ private fun FamousClientRectangleMenu(
                     Text(
                         text = when (subPage) {
                             ClientMenuSubPage.GRID -> "AERIX CLIENT"
-                            ClientMenuSubPage.CAPES -> "AERIX CLIENT  ·  CAPES"
+                            ClientMenuSubPage.CAPES -> "AERIX CLIENT  ·  COSMETICS"
                             ClientMenuSubPage.CROSSHAIRS -> "AERIX CLIENT  ·  CROSSHAIR"
                             ClientMenuSubPage.PERFORMANCE -> "AERIX CLIENT  ·  PERFORMANCE"
                             ClientMenuSubPage.UTILITY -> "AERIX CLIENT  ·  UTILITIES"
@@ -1141,7 +1142,7 @@ private fun FamousClientRectangleMenu(
                         onOpenOledAfk = onOpenOledAfk,
                         onSyncOptionsTxt = onSyncOptionsTxt
                     )
-                    ClientMenuSubPage.CAPES -> ClientCapesSubPage(onSyncCape = onSyncCape)
+                    ClientMenuSubPage.CAPES -> ClientCapesSubPage(onSyncCape = onSyncCape, gameDir = gameDir)
                     ClientMenuSubPage.CROSSHAIRS -> ClientCrosshairsSubPage()
                     ClientMenuSubPage.PERFORMANCE -> ClientPerformancePage(gameDir, onClose)
                     ClientMenuSubPage.UTILITY -> ClientUtilityPage(onClose)
@@ -1251,10 +1252,15 @@ private fun ClientSquaresGridPage(
             { false }, { "ACTIONS ›" }, onOpenUtility),
         ClientSquareModule(
             id = "capes",
-            title = "Capes",
+            title = "Cosmetics",
             icon = FeatureIconKind.CAPE,
             isActive = { true },
-            statusText = { "15 CAPES ›" },
+            statusText = {
+                val total = AerixClientCosmetics.backItems.size + AerixClientCosmetics.heads.size +
+                    AerixClientCosmetics.pets.size + AerixClientCosmetics.trails.size +
+                    AerixClientCosmetics.emotes.size + AerixClientCosmetics.fists.size
+                "$total ITEMS ›"
+            },
             onClick = onOpenCapes
         ),
         ClientSquareModule(
@@ -2427,12 +2433,14 @@ private fun ClientUtilityPage(onClose: () -> Unit) {
 }
 
 /* ═══════════════════════════════════════════════════════════════════════════
- * CAPES SUB-PAGE: LEFT = 3D ROTATABLE CHARACTER + WAVING TOGGLE | RIGHT = 15 ANIMATED CAPES
+ * CAPES SUB-PAGE: LEFT = 3D ROTATABLE CHARACTER + WAVING TOGGLE | RIGHT = THE ANIMATED CAPES GRID
  * ═══════════════════════════════════════════════════════════════════════════ */
 @Composable
-private fun ClientCapesSubPage(onSyncCape: () -> Unit) {
+private fun ClientCapesSubPage(onSyncCape: () -> Unit, gameDir: File?) {
     val context = LocalContext.current
     val activeCape = AerixClientCosmetics.effectiveCapeSpec()
+    // Which slot tab is open: BACK / HEAD / PET / TRAIL / EMOTE / FIST
+    var cosmeticTab by remember { mutableIntStateOf(0) }
     val playerName = PojavAccountBridge.current?.username?.takeIf { it.isNotBlank() } ?: "Player"
 
     val inf = rememberInfiniteTransition(label = "capeGridPhase")
@@ -2523,12 +2531,27 @@ private fun ClientCapesSubPage(onSyncCape: () -> Unit) {
             }
         }
 
-        // RIGHT: 15 Animated Capes Grid
+        // RIGHT: the cosmetics grid - one tab per equip slot, one card per catalog entry
         Column(
             modifier = Modifier
                 .weight(0.62f)
                 .fillMaxHeight()
         ) {
+            CosmeticTabStrip(
+                tabs = listOf("BACK", "HEAD", "PET", "TRAIL", "EMOTE", "FIST"),
+                selected = cosmeticTab,
+                onSelect = { cosmeticTab = it }
+            )
+            Spacer(Modifier.height(6.dp))
+
+            val equippedTitle = when (cosmeticTab) {
+                0 -> activeCape?.title
+                1 -> AerixClientCosmetics.effectiveHeadSpec()?.title
+                2 -> AerixClientCosmetics.effectivePetSpec()?.title
+                3 -> AerixClientCosmetics.effectiveTrailSpec()?.title
+                4 -> AerixClientCosmetics.effectiveEmoteSpec()?.title
+                else -> AerixClientCosmetics.effectiveFistSpec()?.title
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2537,186 +2560,570 @@ private fun ClientCapesSubPage(onSyncCape: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "15 Animated Capes",
+                    text = when (cosmeticTab) {
+                        0 -> "${AerixClientCosmetics.backItems.size} Back Items"
+                        1 -> "${AerixClientCosmetics.heads.size} Headwear"
+                        2 -> "${AerixClientCosmetics.pets.size} Pets"
+                        3 -> "${AerixClientCosmetics.trails.size} Trails"
+                        4 -> "${AerixClientCosmetics.emotes.size} Emotes"
+                        else -> "${AerixClientCosmetics.fists.size} Fist Styles"
+                    },
                     color = Color.White,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
-                        text = "Equipped: ${activeCape?.title ?: "none"}",
+                        text = "Equipped: ${equippedTitle ?: "none"}",
                         color = LiquidCrystalPalette.CrimsonGlow,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold
                     )
+                    val gameStatus = ClientLiveOptionsBridge.readGameStatus()
                     Text(
-                        text = "Game side: ${ClientLiveOptionsBridge.readGameStatus()["cape"] ?: "not reporting yet"} · mod: ${AerixClientModBridge.lastStatus}",
+                        text = "Game side: ${gameStatus["cosmetics"] ?: gameStatus["cape"] ?: "not reporting yet"} \u00b7 mod: ${AerixClientModBridge.lastStatus}",
                         color = LiquidCrystalPalette.TextMuted,
                         fontSize = 9.sp
                     )
                 }
             }
 
-            LiquidCrystalPill("Re-send cape frames to the game", onClick = {
-                onSyncCape()
-                Toast.makeText(context, AerixClientCosmetics.lastCapeSyncStatus, Toast.LENGTH_LONG).show()
-            })
-            Spacer(Modifier.height(6.dp))
-            // Taking a cape off has to be possible. Before this, the only way to stop wearing an
-            // Aerix cape was to import a custom one, and the default was an equipped cape nobody
-            // had chosen.
-            val noCapeSelected = activeCape == null &&
-                AerixClientStore.equippedCapeId != "custom"
-            Row(
+            when (cosmeticTab) {
+                0 -> BackSlotGrid(phase = phase, activeCape = activeCape, onSyncCape = onSyncCape)
+                1 -> HeadSlotGrid(onSyncCape = onSyncCape)
+                2 -> PetSlotGrid(onSyncCape = onSyncCape)
+                3 -> TrailSlotGrid(onSyncCape = onSyncCape)
+                4 -> EmoteSlotGrid(gameDir = gameDir, onSyncCape = onSyncCape)
+                else -> FistSlotGrid(gameDir = gameDir, onSyncCape = onSyncCape)
+            }
+        }
+    }
+}
+
+/* COSMETICS GRID PIECES: the tab strip, one grid per equip slot, and the
+ * shared card/off-row every slot renders its catalog with. */
+
+@Composable
+private fun CosmeticTabStrip(
+    tabs: List<String>,
+    selected: Int,
+    onSelect: (Int) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        tabs.forEachIndexed { index, label ->
+            val on = index == selected
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(7.dp))
                     .background(
-                        if (noCapeSelected) LiquidCrystalPalette.CrimsonTintFill
-                        else LiquidCrystalPalette.DarkTile,
-                        RoundedCornerShape(10.dp)
+                        if (on) LiquidCrystalPalette.CrimsonTintFill
+                        else LiquidCrystalPalette.DarkTile
                     )
                     .border(
-                        width = if (noCapeSelected) 1.4.dp else 1.dp,
-                        color = if (noCapeSelected) LiquidCrystalPalette.CrimsonGlow
+                        1.dp,
+                        if (on) LiquidCrystalPalette.CrimsonGlow
                         else LiquidCrystalPalette.DarkTileBorder,
-                        shape = RoundedCornerShape(10.dp)
+                        RoundedCornerShape(7.dp)
                     )
-                    .clickable {
-                        AerixClientStore.equippedCapeId = AerixClientStore.CAPE_NONE
-                        AerixClientStore.persist()
-                        onSyncCape()
-                    }
-                    .padding(horizontal = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                    .clickable { onSelect(index) }
+                    .padding(horizontal = 9.dp, vertical = 5.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = if (on) Color.White else LiquidCrystalPalette.TextSecondary,
+                    fontSize = 9.5.sp,
+                    fontWeight = if (on) FontWeight.Bold else FontWeight.Medium
+                )
+            }
+        }
+    }
+}
+
+/** The "take this slot off" row every tab shows above its grid. */
+@Composable
+private fun SlotOffRow(
+    selected: Boolean,
+    title: String,
+    sublabel: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (selected) LiquidCrystalPalette.CrimsonTintFill
+                else LiquidCrystalPalette.DarkTile,
+                RoundedCornerShape(10.dp)
+            )
+            .border(
+                width = if (selected) 1.4.dp else 1.dp,
+                color = if (selected) LiquidCrystalPalette.CrimsonGlow
+                else LiquidCrystalPalette.DarkTileBorder,
+                shape = RoundedCornerShape(10.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(
+                sublabel,
+                color = Color(0xFFB8BCCA).copy(alpha = 0.75f),
+                fontSize = 10.sp
+            )
+        }
+        if (selected) {
+            Text(
+                "\u2713",
+                color = LiquidCrystalPalette.CrimsonGlow,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+    }
+}
+
+/** One catalog card: gradient swatch + title + status, selected state highlighted. */
+@Composable
+private fun RowScope.CosmeticGridCard(
+    title: String,
+    status: String,
+    badge: String,
+    selected: Boolean,
+    colorA: Long,
+    colorB: Long,
+    onClick: () -> Unit
+) {
+    val cardShape = RoundedCornerShape(10.dp)
+    Row(
+        modifier = Modifier
+            .weight(1f)
+            .height(68.dp)
+            .clip(cardShape)
+            .background(
+                if (selected) LiquidCrystalPalette.CrimsonTintFill
+                else LiquidCrystalPalette.DarkTile,
+                cardShape
+            )
+            .border(
+                width = if (selected) 1.4.dp else 1.dp,
+                color = if (selected) LiquidCrystalPalette.CrimsonGlow
+                else LiquidCrystalPalette.DarkTileBorder,
+                shape = cardShape
+            )
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(30.dp)
+                .height(48.dp)
+                .clip(RoundedCornerShape(4.dp))
+                .background(Brush.verticalGradient(listOf(Color(colorA), Color(colorB))))
+        ) {
+            Text(
+                text = badge,
+                color = Color.White.copy(alpha = 0.92f),
+                fontSize = if (badge.length > 3) 8.sp else 9.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.Center)
+            )
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = status,
+                color = if (selected) LiquidCrystalPalette.CrimsonGlow
+                else LiquidCrystalPalette.TextSecondary,
+                fontSize = 9.5.sp,
+                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+/** Three-column scrolling grid shared by every slot tab. */
+@Composable
+private fun <T> CosmeticGrid(
+    items: List<T>,
+    isEquipped: (T) -> Boolean,
+    card: @Composable RowScope.(T, Boolean) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items.chunked(3).forEach { row ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "No cape",
-                        color = Color.White,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "Wear nothing, or the cape your own account has",
-                        color = Color(0xFFB8BCCA).copy(alpha = 0.75f),
-                        fontSize = 10.sp
-                    )
-                }
-                if (noCapeSelected) {
-                    Text("✓", color = LiquidCrystalPalette.CrimsonGlow, fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold)
-                }
+                row.forEach { item -> card(item, isEquipped(item)) }
+                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
-            Spacer(Modifier.height(8.dp))
-            val capeRows = AerixClientCosmetics.capes.chunked(3)
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        }
+    }
+}
+
+/* BACK: capes + wings + tails, the original animated-cloth cards */
+@Composable
+private fun BackSlotGrid(
+    phase: Float,
+    activeCape: ClientCapeSpec?,
+    onSyncCape: () -> Unit
+) {
+    val context = LocalContext.current
+
+    LiquidCrystalPill("Re-send cape frames to the game", onClick = {
+        onSyncCape()
+        Toast.makeText(context, AerixClientCosmetics.lastCapeSyncStatus, Toast.LENGTH_LONG).show()
+    })
+    Spacer(Modifier.height(6.dp))
+
+    // Taking a back item off has to be possible: "No cape" clears the slot entirely.
+    val noCapeSelected = activeCape == null &&
+        AerixClientStore.equippedCapeId != "custom"
+    SlotOffRow(
+        selected = noCapeSelected,
+        title = "No cape",
+        sublabel = "Wear nothing, or the cape your own account has",
+        onClick = {
+            AerixClientStore.equippedCapeId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+
+    val rows = AerixClientCosmetics.backItems.chunked(3)
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                capeRows.forEach { rowCapes ->
+                rowItems.forEach { spec ->
+                    val selected = activeCape?.id == spec.id
+                    val unlocked = AerixClientCosmetics.canEquipCape(spec)
+                    val cardShape = RoundedCornerShape(10.dp)
+
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        rowCapes.forEach { spec ->
-                            val selected = activeCape?.id == spec.id
-                            val unlocked = AerixClientCosmetics.canEquipCape(spec)
-                            val cardShape = RoundedCornerShape(10.dp)
-
-                            Row(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(68.dp)
-                                    .drawBehind {
-                                        if (selected) {
-                                            drawRoundRect(
-                                                brush = Brush.radialGradient(
-                                                    listOf(
-                                                        LiquidCrystalPalette.CrimsonGlow.copy(alpha = 0.28f),
-                                                        Color.Transparent
-                                                    )
-                                                ),
-                                                topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
-                                                size = Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()),
-                                                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(68.dp)
+                            .drawBehind {
+                                if (selected) {
+                                    drawRoundRect(
+                                        brush = Brush.radialGradient(
+                                            listOf(
+                                                LiquidCrystalPalette.CrimsonGlow.copy(alpha = 0.28f),
+                                                Color.Transparent
                                             )
-                                        }
-                                    }
-                                    .clip(cardShape)
-                                    .background(
-                                        if (selected) LiquidCrystalPalette.CrimsonTintFill
-                                        else LiquidCrystalPalette.DarkTile,
-                                        cardShape
-                                    )
-                                    .border(
-                                        width = if (selected) 1.4.dp else 1.dp,
-                                        color = if (selected) LiquidCrystalPalette.CrimsonGlow else LiquidCrystalPalette.DarkTileBorder,
-                                        shape = cardShape
-                                    )
-                                    .clickable {
-                                        if (unlocked) {
-                                            AerixClientStore.equippedCapeId = spec.id
-                                            AerixClientStore.persist()
-                                            onSyncCape()
-                                        } else {
-                                            Toast.makeText(
-                                                context,
-                                                "Exclusive ${spec.badgeText ?: "Staff"} cape",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    }
-                                    .padding(8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                AnimatedCapePreviewSwatch(
-                                    spec = spec,
-                                    phase = phase,
-                                    modifier = Modifier
-                                        .width(30.dp)
-                                        .height(48.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                )
-
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = spec.title,
-                                        color = if (unlocked) Color.White else LiquidCrystalPalette.TextMuted,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = when {
-                                            !unlocked -> "Locked ${spec.badgeText.orEmpty()}"
-                                            selected -> "EQUIPPED"
-                                            else -> "Animated"
-                                        },
-                                        color = when {
-                                            selected -> LiquidCrystalPalette.CrimsonGlow
-                                            !unlocked -> LiquidCrystalPalette.TextMuted
-                                            else -> LiquidCrystalPalette.TextSecondary
-                                        },
-                                        fontSize = 9.5.sp,
-                                        fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                                        maxLines = 1
+                                        ),
+                                        topLeft = Offset(-3.dp.toPx(), -3.dp.toPx()),
+                                        size = Size(size.width + 6.dp.toPx(), size.height + 6.dp.toPx()),
+                                        cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
                                     )
                                 }
                             }
-                        }
-                        repeat(3 - rowCapes.size) {
-                            Spacer(modifier = Modifier.weight(1f))
+                            .clip(cardShape)
+                            .background(
+                                if (selected) LiquidCrystalPalette.CrimsonTintFill
+                                else LiquidCrystalPalette.DarkTile,
+                                cardShape
+                            )
+                            .border(
+                                width = if (selected) 1.4.dp else 1.dp,
+                                color = if (selected) LiquidCrystalPalette.CrimsonGlow
+                                else LiquidCrystalPalette.DarkTileBorder,
+                                shape = cardShape
+                            )
+                            .clickable {
+                                if (unlocked) {
+                                    AerixClientStore.equippedCapeId = spec.id
+                                    AerixClientStore.persist()
+                                    onSyncCape()
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Exclusive ${spec.badgeText ?: "Staff"} cape",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                }
+                            }
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        AnimatedCapePreviewSwatch(
+                            spec = spec,
+                            phase = phase,
+                            modifier = Modifier
+                                .width(30.dp)
+                                .height(48.dp)
+                                .clip(RoundedCornerShape(4.dp))
+                        )
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = spec.title,
+                                color = if (unlocked) Color.White else LiquidCrystalPalette.TextMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = when {
+                                    !unlocked -> "Locked ${spec.badgeText.orEmpty()}"
+                                    selected -> "EQUIPPED"
+                                    spec.backKind == BackKind.WING -> "Wings"
+                                    spec.backKind == BackKind.TAIL -> "Tail"
+                                    else -> "Animated"
+                                },
+                                color = when {
+                                    selected -> LiquidCrystalPalette.CrimsonGlow
+                                    !unlocked -> LiquidCrystalPalette.TextMuted
+                                    else -> LiquidCrystalPalette.TextSecondary
+                                },
+                                fontSize = 9.5.sp,
+                                fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
+                                maxLines = 1
+                            )
                         }
                     }
                 }
+                repeat(3 - rowItems.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
             }
+        }
+    }
+}
+
+/* HEAD: hats + halos painted onto the skin's hat layer */
+@Composable
+private fun HeadSlotGrid(onSyncCape: () -> Unit) {
+    val equipped = AerixClientCosmetics.effectiveHeadSpec()
+    SlotOffRow(
+        selected = equipped == null,
+        title = "Bare head",
+        sublabel = "No hat or halo painted onto your skin",
+        onClick = {
+            AerixClientStore.equippedHeadId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    CosmeticGrid(
+        items = AerixClientCosmetics.heads,
+        isEquipped = { it.id == AerixClientStore.equippedHeadId }
+    ) { spec, selected ->
+        CosmeticGridCard(
+            title = spec.title,
+            status = if (selected) "EQUIPPED" else "${spec.kind.name.lowercase()} \u00b7 ${spec.subtitle}",
+            badge = if (spec.kind == HeadKind.HALO) "HALO" else "HAT",
+            selected = selected,
+            colorA = spec.topHex,
+            colorB = spec.bottomHex
+        ) {
+            AerixClientStore.equippedHeadId = spec.id
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    }
+}
+
+/* PET: a client-side item floating beside the player */
+@Composable
+private fun PetSlotGrid(onSyncCape: () -> Unit) {
+    val equipped = AerixClientCosmetics.effectivePetSpec()
+    SlotOffRow(
+        selected = equipped == null,
+        title = "No pet",
+        sublabel = "Nothing follows you around",
+        onClick = {
+            AerixClientStore.equippedPetId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    CosmeticGrid(
+        items = AerixClientCosmetics.pets,
+        isEquipped = { it.id == AerixClientStore.equippedPetId }
+    ) { spec, selected ->
+        CosmeticGridCard(
+            title = spec.title,
+            status = if (selected) "EQUIPPED" else spec.subtitle,
+            badge = "PET",
+            selected = selected,
+            colorA = 0xFF3A2440L,
+            colorB = 0xFF141018L
+        ) {
+            AerixClientStore.equippedPetId = spec.id
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    }
+}
+
+/* TRAIL: particles sprinkled along the player's path */
+@Composable
+private fun TrailSlotGrid(onSyncCape: () -> Unit) {
+    val equipped = AerixClientCosmetics.effectiveTrailSpec()
+    SlotOffRow(
+        selected = equipped == null,
+        title = "No trail",
+        sublabel = "Leave nothing behind you",
+        onClick = {
+            AerixClientStore.equippedTrailId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    CosmeticGrid(
+        items = AerixClientCosmetics.trails,
+        isEquipped = { it.id == AerixClientStore.equippedTrailId }
+    ) { spec, selected ->
+        CosmeticGridCard(
+            title = spec.title,
+            status = if (selected) "EQUIPPED" else spec.subtitle,
+            badge = spec.particle,
+            selected = selected,
+            colorA = spec.colorHex,
+            colorB = 0xFF0B0B14L
+        ) {
+            AerixClientStore.equippedTrailId = spec.id
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    }
+}
+
+/* EMOTE: bound to the play button, triggered through the bridge */
+@Composable
+private fun EmoteSlotGrid(gameDir: File?, onSyncCape: () -> Unit) {
+    val context = LocalContext.current
+    val equipped = AerixClientCosmetics.effectiveEmoteSpec()
+
+    LiquidCrystalPill(
+        if (equipped != null) "\u25b6 Play ${equipped.title} now" else "Bind an emote first",
+        onClick = {
+            if (gameDir == null || equipped == null) {
+                Toast.makeText(context, "No emote bound (or no instance running)", Toast.LENGTH_SHORT).show()
+            } else {
+                AerixClientCosmetics.triggerCosmeticAction(context, gameDir, "emote")
+                Toast.makeText(context, "Playing ${equipped.title} \u2026", Toast.LENGTH_SHORT).show()
+            }
+        }
+    )
+    Spacer(Modifier.height(6.dp))
+
+    SlotOffRow(
+        selected = equipped == null,
+        title = "No emote",
+        sublabel = "The play button stays quiet",
+        onClick = {
+            AerixClientStore.equippedEmoteId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    CosmeticGrid(
+        items = AerixClientCosmetics.emotes,
+        isEquipped = { it.id == AerixClientStore.equippedEmoteId }
+    ) { spec, selected ->
+        CosmeticGridCard(
+            title = spec.title,
+            status = if (selected) "EQUIPPED" else spec.subtitle,
+            badge = spec.script,
+            selected = selected,
+            colorA = 0xFFD8384AL,
+            colorB = 0xFF1A0E12L
+        ) {
+            AerixClientStore.equippedEmoteId = spec.id
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    }
+}
+
+/* FIST: how attack bursts are dressed up, demoable with the test pill */
+@Composable
+private fun FistSlotGrid(gameDir: File?, onSyncCape: () -> Unit) {
+    val context = LocalContext.current
+    val equipped = AerixClientCosmetics.effectiveFistSpec()
+
+    LiquidCrystalPill(
+        if (equipped != null) "\u25b6 Test ${equipped.title}" else "Bind a fist style first",
+        onClick = {
+            if (gameDir == null || equipped == null) {
+                Toast.makeText(context, "No fist style bound (or no instance running)", Toast.LENGTH_SHORT).show()
+            } else {
+                AerixClientCosmetics.triggerCosmeticAction(context, gameDir, "fist")
+                Toast.makeText(context, "Demoing ${equipped.title} \u2026", Toast.LENGTH_SHORT).show()
+            }
+        }
+    )
+    Spacer(Modifier.height(6.dp))
+
+    SlotOffRow(
+        selected = equipped == null,
+        title = "Vanilla swings",
+        sublabel = "Plain attacks, no decoration",
+        onClick = {
+            AerixClientStore.equippedFistId = AerixClientStore.CAPE_NONE
+            AerixClientStore.persist()
+            onSyncCape()
+        }
+    )
+    Spacer(Modifier.height(8.dp))
+    CosmeticGrid(
+        items = AerixClientCosmetics.fists,
+        isEquipped = { it.id == AerixClientStore.equippedFistId }
+    ) { spec, selected ->
+        CosmeticGridCard(
+            title = spec.title,
+            status = if (selected) "EQUIPPED" else spec.subtitle,
+            badge = spec.title.take(3).uppercase(),
+            selected = selected,
+            colorA = spec.burstHex,
+            colorB = 0xFF141018L
+        ) {
+            AerixClientStore.equippedFistId = spec.id
+            AerixClientStore.persist()
+            onSyncCape()
         }
     }
 }

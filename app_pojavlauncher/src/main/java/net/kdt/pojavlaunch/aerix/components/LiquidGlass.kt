@@ -20,6 +20,7 @@
 
 package net.kdt.pojavlaunch.aerix.components
 
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
@@ -33,6 +34,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
 import net.kdt.pojavlaunch.aerix.theme.AerixMetrics
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
 
 /** Glass sheen + rim treatment shared by every Aerix panel, rail and button. */
@@ -43,6 +45,10 @@ fun Modifier.liquidGlass(
     elevation: Dp = AerixMetrics.glassSurfaceElevation,
     clipContent: Boolean = true
 ): Modifier {
+    // The solid dashboard themes draw flat panels: no sheen, no rim, no shadow, and a
+    // deliberate matte fill so surfaces that never named a color still read as cards.
+    val solid = AerixSolidTheme.current()
+    if (solid != null) return this.background(solid.panel, shape)
     val intensity = strength.coerceIn(0f, 1f)
     val shadowed = this.shadow(
         elevation = elevation * intensity,

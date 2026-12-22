@@ -534,6 +534,9 @@
     "org.lwjgl:lwjgl-opengl:3.3.1:natives-linux": {
       "skip": true
     },
+    "org.lwjgl:lwjgl-opengl:3.4.3-mojang:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-stb:3.4.1:natives-linux": {
       "skip": true
     },
@@ -720,7 +723,7 @@
     "org.lwjgl:lwjgl-shaderc:3.4.2:natives-linux": {
       "skip": true
     },
-    "org.lwjgl:lwjgl-freetype:3.4.3:natives-linux": {
+    "org.lwjgl:lwjgl-openal:3.4.3-mojang:natives-linux": {
       "skip": true
     },
     "org.lwjgl:lwjgl-glfw:3.2.3": {
@@ -919,6 +922,9 @@
     "org.lwjgl:lwjgl-openal:3.4.1:natives-linux-arm32": {
       "skip": true
     },
+    "org.lwjgl:lwjgl-sdl:3.4.3-mojang:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-shaderc:3.4.3:natives-linux": {
       "skip": true
     },
@@ -935,6 +941,9 @@
       "skip": true
     },
     "org.lwjgl:lwjgl-stb:3.4.3:natives-linux": {
+      "skip": true
+    },
+    "org.lwjgl:lwjgl-shaderc:3.4.3-mojang:natives-linux": {
       "skip": true
     },
     "org.lwjgl:lwjgl-opengl:3.4.2:natives-linux": {
@@ -1137,9 +1146,6 @@
         }
       }
     },
-    "org.lwjgl:lwjgl-freetype:3.4.1:natives-linux": {
-      "skip": true
-    },
     "org.lwjgl:lwjgl-jemalloc:3.2.3": {
       "name": "org.lwjgl:lwjgl-jemalloc:3.2.3",
       "downloads": {
@@ -1280,6 +1286,9 @@
         }
       }
     },
+    "org.lwjgl:lwjgl-jemalloc:3.4.3-mojang:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-openal:3.4.1:natives-linux": {
       "skip": true
     },
@@ -1351,6 +1360,9 @@
     "org.lwjgl:lwjgl-freetype:3.3.2:natives-linux": {
       "skip": true
     },
+    "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-jemalloc:3.4.1:natives-linux-arm32": {
       "skip": true
     },
@@ -1404,6 +1416,9 @@
     "org.lwjgl:lwjgl-stb-natives-linux:3.4.2": {
       "skip": true
     },
+    "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0.3:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-tinyfd:3.3.6:natives-linux": {
       "skip": true
     },
@@ -1420,6 +1435,9 @@
       "skip": true
     },
     "org.lwjgl:lwjgl-shaderc-natives-linux:3.4.2": {
+      "skip": true
+    },
+    "org.lwjgl:lwjgl-spvc:3.4.3-mojang:natives-linux": {
       "skip": true
     },
     "org.lwjgl:lwjgl-vma:3.4.1": {
@@ -1739,13 +1757,13 @@
             "size": 99240,
             "url": "https://github.com/MojoLauncher/lwjgl2-glfw/releases/download/vv8m/lwjgl-native-arm64-v8a.jar"
           },
-          "natives-linux-x86": {
+          "natives-linux": {
             "path": "org/lwjgl/lwjgl-platform/2.9.4-mojo/lwjgl-native-x86_64.jar",
             "sha1": "26e922ff981072ce9d5154a8d720f98de359aac0",
             "size": 100331,
             "url": "https://github.com/MojoLauncher/lwjgl2-glfw/releases/download/vv8m/lwjgl-native-x86_64.jar"
           },
-          "natives-linux": {
+          "natives-linux-x86": {
             "path": "org/lwjgl/lwjgl-platform/2.9.4-mojo/lwjgl-native-x86.jar",
             "sha1": "70d88c536cf5f1d251b7985b7da34a2fc2ff9647",
             "size": 107351,
@@ -2018,12 +2036,35 @@
     },
     "org.lwjgl:lwjgl-shaderc:3.4.1": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.1",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.1/lwjgl-shaderc-3.4.1.jar",
           "sha1": "b22030723786a4a1c09759e313a39974acdb2a2b",
           "size": 146714,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.1-r6/lwjgl-shaderc-3.4.1.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm32.jar",
+            "size": 5573694,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux-arm64.jar",
+            "size": 6101002,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.1/lwjgl-shaderc-3.4.1-natives-linux.jar",
+            "size": 6409046,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
+          }
         }
       }
     },
@@ -2047,6 +2088,12 @@
         }
       }
     },
+    "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3:natives-linux": {
+      "skip": true
+    },
+    "org.lwjgl:lwjgl-vma:3.4.3-mojang:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl-opengl:3.3.2:natives-linux": {
       "skip": true
     },
@@ -2054,6 +2101,9 @@
       "skip": true
     },
     "org.lwjgl:lwjgl-sdl:3.4.1:natives-linux": {
+      "skip": true
+    },
+    "org.lwjgl:lwjgl-stb:3.4.3-mojang:natives-linux": {
       "skip": true
     },
     "org.lwjgl:lwjgl-natives-linux:3.4.2": {
@@ -2104,23 +2154,69 @@
     },
     "org.lwjgl:lwjgl-shaderc:3.4.3": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.3",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.3/lwjgl-shaderc-3.4.3.jar",
           "sha1": "fe834170fbd7cd33b4e7d0f6df8fdc4c3f29077c",
           "size": 147082,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.3-r6/lwjgl-shaderc-3.4.3.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar",
+            "size": 5573694,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar",
+            "size": 6101002,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.3/lwjgl-shaderc-3.4.3-natives-linux.jar",
+            "size": 6409046,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
+          }
         }
       }
     },
     "org.lwjgl:lwjgl-shaderc:3.4.2": {
       "name": "org.lwjgl:lwjgl-shaderc:3.4.2",
+      "natives": {
+        "android-arm": "natives-linux-arm32",
+        "android-x86_64": "natives-linux",
+        "android-arm64": "natives-linux-arm64",
+        "android-x86": "natives-linux"
+      },
       "downloads": {
         "artifact": {
           "path": "org/lwjgl/lwjgl-shaderc/3.4.2/lwjgl-shaderc-3.4.2.jar",
           "sha1": "fa0792e13d7b364a3350112906fb92be177b49be",
           "size": 146950,
           "url": "https://github.com/MojoLauncher/unilwjgl3-builder/releases/download/v3.4.2-r6/lwjgl-shaderc-3.4.2.jar"
+        },
+        "classifiers": {
+          "natives-linux-arm32": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm32.jar",
+            "size": 5573694,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm32.jar"
+          },
+          "natives-linux-arm64": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux-arm64.jar",
+            "size": 6101002,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux-arm64.jar"
+          },
+          "natives-linux": {
+            "path": "org/lwjgl/lwjgl-shaderc/android/3.4.2/lwjgl-shaderc-3.4.2-natives-linux.jar",
+            "size": 6409046,
+            "url": "https://github.com/entitybrian69-bit/Aerix-launcher/releases/download/debug-latest/lwjgl-shaderc-3.4.3-natives-linux.jar"
+          }
         }
       }
     },
@@ -2334,6 +2430,9 @@
     "org.lwjgl:lwjgl-tinyfd-natives-linux:3.4.2": {
       "skip": true
     },
+    "org.lwjgl:lwjgl:3.4.3-mojang:natives-linux": {
+      "skip": true
+    },
     "org.lwjgl:lwjgl:3.4.3:natives-linux": {
       "skip": true
     },
@@ -2480,6 +2579,19 @@
     "org.lwjgl:lwjgl-stb:3.2.1": "org.lwjgl:lwjgl-stb:3.2.3",
     "org.lwjgl:lwjgl-stb:3.1.2": "org.lwjgl:lwjgl-stb:3.2.3",
     "org.lwjgl:lwjgl-stb:3.2.2": "org.lwjgl:lwjgl-stb:3.2.3",
-    "org.lwjgl.lwjgl:lwjgl-platform:2.9.1-nightly-20131120": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-mojo"
+    "org.lwjgl.lwjgl:lwjgl-platform:2.9.1-nightly-20131120": "org.lwjgl.lwjgl:lwjgl-platform:2.9.4-mojo",
+    "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0.3": "org.lwjgl:lwjgl-freetype:3.4.3",
+    "org.lwjgl:lwjgl-stb:3.4.3-mojang": "org.lwjgl:lwjgl-stb:3.4.3",
+    "org.lwjgl:lwjgl:3.4.3-mojang": "org.lwjgl:lwjgl:3.4.3",
+    "org.lwjgl:lwjgl-openal:3.4.3-mojang": "org.lwjgl:lwjgl-openal:3.4.3",
+    "org.lwjgl:lwjgl-jemalloc:3.4.3-mojang": "org.lwjgl:lwjgl-jemalloc:3.4.3",
+    "org.lwjgl:lwjgl-vulkan:3.4.3-mojang": "org.lwjgl:lwjgl-vulkan:3.4.3",
+    "org.lwjgl:lwjgl-spvc:3.4.3-mojang": "org.lwjgl:lwjgl-spvc:3.4.3",
+    "org.lwjgl:lwjgl-vma:3.4.3-mojang": "org.lwjgl:lwjgl-vma:3.4.3",
+    "org.lwjgl:lwjgl-shaderc:3.4.3-mojang": "org.lwjgl:lwjgl-shaderc:3.4.3",
+    "org.lwjgl:lwjgl-freetype:3.4.3-mojang-2.15.0": "org.lwjgl:lwjgl-freetype:3.4.3",
+    "org.lwjgl:lwjgl-sdl:3.4.3-mojang": "org.lwjgl:lwjgl-sdl:3.4.3",
+    "org.lwjgl:lwjgl-opengl:3.4.3-mojang": "org.lwjgl:lwjgl-opengl:3.4.3",
+    "org.lwjgl:lwjgl-freetype:3.4.1-mojang-2.15.0.3": "org.lwjgl:lwjgl-freetype:3.4.1"
   }
 }

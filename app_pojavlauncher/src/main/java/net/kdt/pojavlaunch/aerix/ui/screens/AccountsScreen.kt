@@ -125,6 +125,7 @@ import net.kdt.pojavlaunch.aerix.components.liquidGlass
 import net.kdt.pojavlaunch.aerix.theme.AerixRadii
 import net.kdt.pojavlaunch.aerix.theme.AerixSpacing
 import net.kdt.pojavlaunch.aerix.theme.AerixSurface
+import net.kdt.pojavlaunch.aerix.theme.AerixSolidTheme
 import net.kdt.pojavlaunch.aerix.theme.AerixThemeManager
 import net.kdt.pojavlaunch.aerix.ui.AerixNav
 import net.kdt.pojavlaunch.aerix.ui.LauncherSection
@@ -1060,7 +1061,7 @@ private fun AccountSkinWardrobeView(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFF151924),
+                    color = AerixSurface.panel,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                     modifier = Modifier
                         .size(38.dp)
@@ -1095,7 +1096,7 @@ private fun AccountSkinWardrobeView(
 
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = Color(0xFF151924),
+                color = AerixSurface.panel,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -1141,7 +1142,7 @@ private fun AccountSkinWardrobeView(
                 // Top Card: SELECTED ACCOUNT
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF121620).copy(alpha = 0.94f),
+                    color = AerixSurface.panel,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1169,7 +1170,7 @@ private fun AccountSkinWardrobeView(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .clip(RoundedCornerShape(14.dp))
-                                        .background(Color(0xFF1A2030))
+                                        .background(AerixSurface.panelRaised)
                                         .border(2.dp, accent, RoundedCornerShape(14.dp)),
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -1198,8 +1199,8 @@ private fun AccountSkinWardrobeView(
                                         .size(14.dp)
                                         .align(Alignment.BottomEnd)
                                         .clip(CircleShape)
-                                        .background(if (isSelected) Color(0xFF22C55E) else Color(0xFF64748B))
-                                        .border(2.dp, Color(0xFF121620), CircleShape)
+                                        .background(if (isSelected) accent else AerixSurface.textMuted)
+                                        .border(2.dp, AerixSurface.canvas, CircleShape)
                                 )
                             }
 
@@ -1247,7 +1248,7 @@ private fun AccountSkinWardrobeView(
                                 val uuidText = account.displayUuid
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF0B0E15),
+                                    color = AerixSurface.panelTrack,
                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f)),
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -1295,7 +1296,7 @@ private fun AccountSkinWardrobeView(
                                     shape = RoundedCornerShape(10.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (isSelected) accent.copy(alpha = 0.22f) else accent,
-                                        contentColor = if (isSelected) accent else Color(0xFF061018)
+                                        contentColor = if (isSelected) accent else AerixSurface.onAccent
                                     ),
                                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                     modifier = Modifier.height(34.dp)
@@ -1344,7 +1345,7 @@ private fun AccountSkinWardrobeView(
                 // Bottom Card: SAVED SKINS & PRESETS
                 Surface(
                     shape = RoundedCornerShape(18.dp),
-                    color = Color(0xFF121620).copy(alpha = 0.94f),
+                    color = AerixSurface.panel,
                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1373,7 +1374,7 @@ private fun AccountSkinWardrobeView(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF1B2230),
+                                    color = AerixSurface.panelRaised,
                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                     modifier = Modifier
                                         .size(28.dp)
@@ -1391,7 +1392,7 @@ private fun AccountSkinWardrobeView(
                                 }
                                 Surface(
                                     shape = RoundedCornerShape(8.dp),
-                                    color = Color(0xFF1B2230),
+                                    color = AerixSurface.panelRaised,
                                     border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
                                     modifier = Modifier
                                         .size(28.dp)
@@ -1437,7 +1438,7 @@ private fun AccountSkinWardrobeView(
                         val skinsDir = remember { PojavAccountBridge.skinsDirectory() }
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = Color(0xFF0B0E15),
+                            color = AerixSurface.panelTrack,
                             border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1489,7 +1490,7 @@ private fun AccountSkinWardrobeView(
             // RIGHT COLUMN: 3D Skin Wardrobe Stage + Wide/Slim Toggle + Equip Buttons
             Surface(
                 shape = RoundedCornerShape(18.dp),
-                color = Color(0xFF121620).copy(alpha = 0.94f),
+                color = AerixSurface.panel,
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                 modifier = Modifier
                     .weight(0.44f)
@@ -1505,7 +1506,7 @@ private fun AccountSkinWardrobeView(
                     // Top Wide (Classic 4px) / Slim (Alex 3px) segmented pill toggle
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xFF0B0E15),
+                        color = AerixSurface.panelTrack,
                         border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1550,21 +1551,28 @@ private fun AccountSkinWardrobeView(
                         Box(
                             modifier = Modifier
                                 .size(210.dp)
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            accent.copy(alpha = 0.18f),
-                                            Color.Transparent
+                                .let { m ->
+                                    // Solid themes go flat: one wash, no radial gradient.
+                                    if (AerixSolidTheme.isSolid()) {
+                                        m.background(accent.copy(alpha = 0.10f), CircleShape)
+                                    } else {
+                                        m.background(
+                                            Brush.radialGradient(
+                                                colors = listOf(
+                                                    accent.copy(alpha = 0.18f),
+                                                    Color.Transparent
+                                                )
+                                            ),
+                                            CircleShape
                                         )
-                                    ),
-                                    shape = CircleShape
-                                )
+                                    }
+                                }
                         )
 
                         // Grass-block style stage pedestal at bottom of 3D character
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF1A2432),
+                            color = AerixSurface.panelRaised,
                             border = BorderStroke(1.dp, accent.copy(alpha = 0.30f)),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -1575,14 +1583,18 @@ private fun AccountSkinWardrobeView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(
-                                                Color(0xFF22C55E).copy(alpha = 0.32f),
-                                                Color(0xFF78350F).copy(alpha = 0.38f)
+                                    .let { m ->
+                                        // Solid themes go flat: no gradient, one flat wash.
+                                        if (AerixSolidTheme.isSolid()) m.background(accent.copy(alpha = 0.35f))
+                                        else m.background(
+                                            Brush.verticalGradient(
+                                                colors = listOf(
+                                                    Color(0xFF22C55E).copy(alpha = 0.32f),
+                                                    Color(0xFF78350F).copy(alpha = 0.38f)
+                                                )
                                             )
                                         )
-                                    )
+                                    }
                             )
                         }
 
@@ -1604,7 +1616,7 @@ private fun AccountSkinWardrobeView(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF1B2230).copy(alpha = 0.85f),
+                                color = AerixSurface.panelRaised.copy(alpha = 0.85f),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                                 modifier = Modifier.size(30.dp)
                             ) {
@@ -1619,7 +1631,7 @@ private fun AccountSkinWardrobeView(
                             }
                             Surface(
                                 shape = CircleShape,
-                                color = Color(0xFF1B2230).copy(alpha = 0.85f),
+                                color = AerixSurface.panelRaised.copy(alpha = 0.85f),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
                                 modifier = Modifier.size(30.dp)
                             ) {
@@ -1652,7 +1664,7 @@ private fun AccountSkinWardrobeView(
                             shape = RoundedCornerShape(12.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = accent,
-                                contentColor = Color(0xFF061018)
+                                contentColor = AerixSurface.onAccent
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1682,7 +1694,7 @@ private fun AccountSkinWardrobeView(
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color(0xFF181E2C),
+                                    containerColor = AerixSurface.panelRaised,
                                     contentColor = Color.White
                                 ),
                                 modifier = Modifier
@@ -1712,7 +1724,7 @@ private fun AccountSkinWardrobeView(
                                 shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    containerColor = Color(0xFF181E2C),
+                                    containerColor = AerixSurface.panelRaised,
                                     contentColor = Color.White.copy(alpha = 0.85f)
                                 ),
                                 modifier = Modifier
@@ -1763,7 +1775,7 @@ private fun ModelTypePill(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Medium,
-                color = if (selected) Color(0xFF061018) else Color.White.copy(alpha = 0.68f),
+                color = if (selected) AerixSurface.onAccent else Color.White.copy(alpha = 0.68f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -1780,7 +1792,7 @@ private fun SkinPresetGridCard(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = if (equipped) Color(0xFF182436) else Color(0xFF171C28),
+        color = if (equipped) AerixSurface.panelRaised else AerixSurface.panel,
         border = BorderStroke(
             width = if (equipped) 1.5.dp else 1.dp,
             color = if (equipped) accent else Color.White.copy(alpha = 0.08f)
@@ -1808,7 +1820,7 @@ private fun SkinPresetGridCard(
                     Icon(
                         painter = painterResource(R.drawable.aerix_ic_check),
                         contentDescription = "Equipped",
-                        tint = Color(0xFF061018),
+                        tint = AerixSurface.onAccent,
                         modifier = Modifier.size(11.dp)
                     )
                 }

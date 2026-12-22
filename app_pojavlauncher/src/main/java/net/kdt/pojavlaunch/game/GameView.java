@@ -13,6 +13,7 @@ import android.content.Context;
 import android.os.Build;
 import android.util.AttributeSet;
 import android.util.Log;
+import android.util.SparseBooleanArray;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -74,6 +75,13 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
     /** Last value handed to the cursor view, so this is not a per-event invalidation. */
     private boolean mHardwarePointerNoted;
     private boolean mLastGrabState = false;
+    /**
+     * Android keycodes the game has been told are down and has not yet been told are up.
+     * Every key whose press we forward must get its release forwarded too: a release that
+     * is filtered, redirected or swallowed by a menu leaves the game holding the key -
+     * the character keeps walking after the finger is off the key. UI thread only.
+     */
+    private final SparseBooleanArray mHeldGameKeys = new SparseBooleanArray();
     double cursorRatioX = 0;
     double cursorRatioY = 0;
 
@@ -177,6 +185,12 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         super.onWindowFocusChanged(hasWindowFocus);
         if (hasWindowFocus) {
             noteHardwarePointer(false);
+        } else {
+            // Losing window focus (soft keyboard, dialog, notification shade, input-method
+            // or layout switch) cancels every key that is down: Android either withholds the
+            // ACTION_UP or marks it FLAG_CANCELED. Either way the game would keep the key
+            // pressed forever, so release everything we told the game was down.
+            releaseAllHeldKeys();
         }
     }
 
@@ -294,6 +308,34 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         }
     }
 
+    /** Remember that the game was told this key went down. */
+    private void noteGameKeyDown(int keyCode) {
+        mHeldGameKeys.put(keyCode, true);
+    }
+
+    /**
+     * Forward a release for {@code keyCode} if the game still believes it is down.
+     * Every path that drops or redirects an ACTION_UP calls this first, so a press that
+     * reached the game always gets its release reached as well. Safe to call when the
+     * key is not tracked - it does nothing.
+     */
+    public void releaseHeldKey(int keyCode) {
+        if (!mHeldGameKeys.get(keyCode, false)) return;
+        mHeldGameKeys.delete(keyCode);
+        PLATFORM.sendKeyEvent(keyCode, 0, CallbackBridge.getCurrentMods());
+    }
+
+    /**
+     * Release every key the game still believes is down. Used when window focus is lost,
+     * the moment Android stops reliably delivering ACTION_UP for held keys.
+     */
+    public void releaseAllHeldKeys() {
+        for (int i = mHeldGameKeys.size() - 1; i >= 0; i--) {
+            PLATFORM.sendKeyEvent(mHeldGameKeys.keyAt(i), 0, CallbackBridge.getCurrentMods());
+        }
+        mHeldGameKeys.clear();
+    }
+
     /** The event for keyboard/ gamepad button inputs */
     public boolean processKeyEvent(KeyEvent event) {
         //Log.i("KeyEvent", event.toString());
@@ -303,18 +345,31 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         if(eventKeycode == KeyEvent.KEYCODE_UNKNOWN) return true;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_DOWN) return false;
         if(eventKeycode == KeyEvent.KEYCODE_VOLUME_UP) return false;
-        if(event.getRepeatCount() != 0) return true;
         int action = event.getAction();
+        // Repeats only exist on ACTION_DOWN, and only for keys the game already has down:
+        // Android re-sends the down with a growing repeat count while a key is held, and
+        // for a tracked key that carries no new state. The release half of a press is
+        // never a repeat - gating on ACTION_DOWN keeps a device that reports a repeat
+        // count on ACTION_UP from swallowing the release - and a repeat for a key the
+        // game does NOT have is a press the game missed (the release ledger was flushed
+        // on focus loss while the finger stayed down), so it falls through and re-presses.
+        if(action == KeyEvent.ACTION_DOWN && event.getRepeatCount() != 0
+                && mHeldGameKeys.get(eventKeycode, false)) return true;
         if(action == KeyEvent.ACTION_MULTIPLE) return true;
-        // Ignore the cancelled up events. They occur when the user switches layouts.
-        // In accordance with https://developer.android.com/reference/android/view/KeyEvent#FLAG_CANCELED
-        if(action == KeyEvent.ACTION_UP &&
-                (event.getFlags() & KeyEvent.FLAG_CANCELED) != 0) return true;
+        // A FLAG_CANCELED ACTION_UP is a release too. Android marks one when the window
+        // loses focus, the input method or keyboard layout switches, or a popup takes
+        // over while a key is held - dropping it is what left keys pressed in-game after
+        // the player let go, so it falls through to the game like any other release.
 
         //Sometimes, key events comes from SOME keys of the software keyboard
         //Even weirder, is is unknown why a key or another is selected to trigger a keyEvent
         if((event.getFlags() & KeyEvent.FLAG_SOFT_KEYBOARD) == KeyEvent.FLAG_SOFT_KEYBOARD){
-            if(eventKeycode == KeyEvent.KEYCODE_ENTER) return true; //We already listen to it.
+            if(eventKeycode == KeyEvent.KEYCODE_ENTER) {
+                //We already listen to it. If its press reached the game, its release must too.
+                releaseHeldKey(eventKeycode);
+                return true;
+            }
+            releaseHeldKey(eventKeycode);
             touchCharInput.dispatchKeyEvent(event);
             return true;
         }
@@ -331,6 +386,9 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
         }
 
         if(Gamepad.isGamepadEvent(event)){
+            // This event is redirected away from the keyboard path. If its press went to
+            // the game as a key, the release has to reach the game as a key as well.
+            releaseHeldKey(eventKeycode);
             if(Platform.getPlatformGamepad() == null)
                 Platform.createGenericGamepad(event.getDevice(), mCursorView);
             Platform.getPlatformGamepad().sendKeyEvent(event);
@@ -339,8 +397,11 @@ public class GameView extends FrameLayout implements PlatformGrabListener, Surfa
 
         CallbackBridge.setModifiers(event);
         char codepoint = action == KeyEvent.ACTION_DOWN ? (char) event.getUnicodeChar(event.getMetaState()) : 0;
-        if(PLATFORM.sendKeyEvent(eventKeycode, action == KeyEvent.ACTION_DOWN ? 1 : 0, CallbackBridge.getCurrentMods(), codepoint))
+        if(PLATFORM.sendKeyEvent(eventKeycode, action == KeyEvent.ACTION_DOWN ? 1 : 0, CallbackBridge.getCurrentMods(), codepoint)) {
+            if(action == KeyEvent.ACTION_DOWN) noteGameKeyDown(eventKeycode);
+            else mHeldGameKeys.delete(eventKeycode);
             return true;
+        }
 
         // Some events will be generated an infinite number of times when no consumed
         return (event.getFlags() & KeyEvent.FLAG_FALLBACK) == KeyEvent.FLAG_FALLBACK;

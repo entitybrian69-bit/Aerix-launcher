@@ -294,6 +294,18 @@
     <string name="aerix_logs_text_size">Log font size</string>
     <string name="aerix_logs_text_size_sub">Text size on the log screen</string>
 
+    <!-- UI theme picker -->
+    <string name="aerix_ui_picker_title">Choose your look</string>
+    <string name="aerix_ui_picker_subtitle">Pick the UI style for the dashboard. You can change it later from Settings.</string>
+    <string name="aerix_ui_picker_continue">Continue</string>
+    <string name="aerix_renderer_fallback_toast">The graphics backend could not start on this device - switched to the compatibility renderer and relaunching.</string>
+    <string name="aerix_ui_theme_default">Default</string>
+    <string name="aerix_ui_theme_default_sub">Glass look, teal accent</string>
+    <string name="aerix_ui_theme_premium">Dark</string>
+    <string name="aerix_ui_theme_premium_sub">Solid black, silver accent</string>
+    <string name="aerix_settings_ui_theme">UI theme</string>
+    <string name="aerix_settings_ui_theme_sub">Solid looks for the dashboard. Other screens arrive with later updates.</string>
+
     <!-- Animation and festival settings -->
     <string name="aerix_settings_transition">Transition animation</string>
     <string name="aerix_settings_transition_sub">Page transition style of the launcher</string>
@@ -609,4 +621,6 @@
     <string name="aerix_ingame_menu_switch_restart">The game is signed in as %1$s. Switching to %2$s restarts it, so the world you are in now is closed.</string>
     <string name="aerix_ingame_menu_switch_restart_confirm">Switch and restart</string>
     <string name="aerix_ingame_menu_switch_restart_cancel">Not now</string>
+    <!-- Haptics: custom action-sound system -->
+
 </resources>

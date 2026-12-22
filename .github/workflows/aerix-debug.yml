@@ -78,8 +78,11 @@ jobs:
           python3 tests/discord_presence_logo_smoke.py
           python3 tests/discord_detailed_presence_smoke.py
           python3 tests/social_profile_cosmetics_smoke.py
+          python3 tests/wallpapers_sources_smoke.py
+          python3 tests/graphics_backend_fallback_smoke.py
           python3 tests/skin_preview_camera_smoke.py
           python3 tests/client_background_smoke.py
+          python3 tests/client_pack_art_smoke.py
           python3 tests/instance_renderer_smoke.py
           python3 tests/renderer_defaults_smoke.py
           python3 tests/fastclient_assets_smoke.py
@@ -120,8 +123,12 @@ jobs:
           python3 tests/layout_transparency_smoke.py
           python3 tests/fps_counter_smoke.py
           python3 tests/key_tap_mouse_launch_smoke.py
+          python3 tests/key_release_stuck_key_smoke.py
+          python3 tests/animated_cape_catalog_smoke.py
+          python3 tests/cosmetics_universe_smoke.py
+          python3 tests/shaderc_natives_smoke.py
           python3 tests/logo_visibility_smoke.py
-          python3 tests/release_260_smoke.py
+          python3 tests/release_261_smoke.py
           python3 tests/storage_directory_creation_smoke.py
           python3 tests/intro_splash_smoke.py
           python3 tests/flashback_compat_smoke.py
@@ -187,6 +194,7 @@ jobs:
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             tests/RefreshModeChoiceOfflineTest.kt -d "$RUNNER_TEMP/aerix-refresh-choice.jar"
           java -cp "$RUNNER_TEMP/aerix-refresh-choice.jar:$RUNNER_TEMP/aerix-kotlin/lib/kotlin-stdlib.jar" RefreshModeChoiceOfflineTestKt
+
           "$RUNNER_TEMP/aerix-kotlin/bin/kotlinc" tests/refresh_display_stubs/*.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/RefreshModeChoice.kt \
             app_pojavlauncher/src/main/java/net/kdt/pojavlaunch/utils/DisplayRefreshMode.kt \
@@ -301,7 +309,7 @@ jobs:
           repo: MojoLauncher/mesa-unified2
           workflow: android.yml
           workflow_conclusion: success
-          branch: mojo/26.2
+          branch: mojo/26.3
           name: mesa-aar
           path: app_pojavlauncher/libs
 
