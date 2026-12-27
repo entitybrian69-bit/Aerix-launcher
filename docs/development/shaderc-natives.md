@@ -64,7 +64,14 @@ Three build details, all in `jni/shaderc_bridge/CMakeLists.txt`:
   being dropped by the linker.
 * the bridge is its own CMake project (`project(... LANGUAGES C)`): the launcher's top-level
   `CMakeLists.txt` never enables a language, so `${CMAKE_C_COMPILER}` is empty there and the stub
-  command ran as `-shared -fPIC ...` (`/bin/sh: 1: -shared: not found`) in the first attempt.
+  command ran as `-shared -fPIC ...` (`/bin/sh: 1: -shared: not found`) in the first attempt;
+* the stub command also has to carry the target flags (`--target=`, `--sysroot=`) that CMake adds
+  to every real compile, reconstructed from `CMAKE_C_COMPILER_TARGET` / `CMAKE_SYSROOT` with an
+  `ANDROID_ABI` fallback, and built with `-nostdlib` (it is a link-time artefact that is never
+  loaded, so it needs neither the target's crt objects nor its libc). Without them the stub came
+  out as a host x86-64 file and the bridge link failed with `libshaderc.so is incompatible with
+  aarch64linux`. `verify_stub.cmake` reads the produced file's `e_machine` at build time, so a
+  wrong machine is reported there instead.
 
 The version strings report the shim rather than the vendored SPIRV-Tools version: nothing in the game
 reads them, they only have to exist. The reducer and fuzzer stubs return `NULL` and change nothing,

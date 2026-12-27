@@ -189,8 +189,18 @@ for needle in ("add_library(aerix_shaderc_bridge SHARED aerix_shaderc_bridge.c)"
                "add_dependencies(aerix_shaderc_bridge aerix_shaderc_link_stub)",
                "-Wl,-soname,libshaderc.so",
                '"${AERIX_SHADERC_STUB}"',
-               "project(aerix_shaderc_bridge_lib LANGUAGES C)"):
+               "project(aerix_shaderc_bridge_lib LANGUAGES C)",
+               "-shared -nostdlib -fPIC",
+               "verify_stub.cmake",
+               '"--target=${AERIX_SHADERC_TARGET}"',
+               '"--sysroot=${CMAKE_SYSROOT}"',
+               "armv7a-linux-androideabi",
+               "aarch64-linux-android"):
     check(needle in cmake, f"the shaderc bridge CMake must contain {needle}")
+check(Path(ROOT / "app_pojavlauncher/src/main/jni/shaderc_bridge/verify_stub.cmake").is_file(),
+      "the stub's machine check must exist - building it with a compiler invoked without --target "
+      "is how the first attempt produced a host x86-64 file and failed as 'incompatible with "
+      "aarch64linux'")
 check("add_library(aerix_shaderc_link_stub" not in cmake,
       "the stub must stay a custom command: CMake targets are packaged into the APK, and a "
       "packaged libshaderc.so would collide with the one from the AAR")
