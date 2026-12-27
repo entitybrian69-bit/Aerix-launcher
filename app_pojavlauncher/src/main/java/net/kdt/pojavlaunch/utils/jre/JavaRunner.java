@@ -141,6 +141,17 @@ public class JavaRunner {
                 "-Dloader.disable_forked_guis=true",
                 "-Djdk.lang.Process.launchMechanism=FORK" // Default is POSIX_SPAWN which requires starting jspawnhelper, which doesn't work on Android
         ));
+        // Minecraft 26.4 validates every pipeline it compiles through LWJGL's SPIRV-Tools bindings,
+        // and org.lwjgl.util.shaderc.SPV resolves all 55 of its entry points in one class initializer.
+        // The shaderc this build ships exports 53 of them, so before SPV is touched the bindings are
+        // pointed at the shim that fills in the rest and falls through to libshaderc.so for the shared
+        // API. Without it every 26.4 launch ends in "A required function is missing:
+        // spvSoftwareVersionString" while the game is still initializing.
+        File shadercBridge = new File(NATIVE_LIB_DIR, "libaerix_shaderc_bridge.so");
+        if(shadercBridge.isFile()) {
+            overridableArguments.add("-Dorg.lwjgl.shaderc.spirv_tools.libname=" + shadercBridge.getAbsolutePath());
+        }
+
         List<String> additionalArguments = new ArrayList<>();
         for(String arg : overridableArguments) {
             String strippedArg = arg.substring(0,arg.indexOf('='));

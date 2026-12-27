@@ -88,3 +88,6 @@ would otherwise select the renderer that just failed.
   `fallbackRetry` gates, the one-shot marker, and the restart-then-kill helper order.
 
 It runs in the Aerix Nightly test step.
+
+26.4 adds a second, unrelated startup failure above the graphics layer - LWJGL's SPIRV-Tools
+bindings for pipeline validation; see [shaderc-natives.md](shaderc-natives.md).

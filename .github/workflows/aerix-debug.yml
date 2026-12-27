@@ -96,6 +96,7 @@ jobs:
           python3 tests/instance_renderer_smoke.py
           python3 tests/renderer_defaults_smoke.py
           python3 tests/graphics_backend_smoke.py
+          python3 tests/shaderc_bridge_smoke.py
           python3 tests/fastclient_assets_smoke.py
           python3 tests/fastclient_performance_download_test.py
           python3 tests/recorder_wiring_smoke.py
@@ -342,6 +343,16 @@ jobs:
           set -euo pipefail
           test -f "$APK_PATH"
           python3 tests/launcher_apk_verify.py "$APK_PATH"
+          # 26.4 resolves every SPIRV-Tools entry point LWJGL asks for at class initialisation, and
+          # libs/shaderc.aar's libshaderc.so is missing 15 of them: the bridge has to be inside the
+          # APK for every ABI the APK carries, or the game dies in "Initializing game".
+          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+            unzip -l "$APK_PATH" | grep -q "lib/$ABI/libaerix_shaderc_bridge.so" \
+              || { echo "::error title=shaderc bridge missing::lib/$ABI/libaerix_shaderc_bridge.so is not packaged"; exit 1; }
+            unzip -l "$APK_PATH" | grep -q "lib/$ABI/libshaderc.so" \
+              || { echo "::error title=shaderc missing::lib/$ABI/libshaderc.so (libs/shaderc.aar) is not packaged"; exit 1; }
+          done
+          echo "shaderc bridge packaged for all four ABIs"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BT_DIR="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
           echo "Using build-tools: $BT_DIR"
