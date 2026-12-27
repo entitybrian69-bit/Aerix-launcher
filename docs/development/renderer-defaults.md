@@ -56,3 +56,7 @@ against Android stubs, checks 20+ real version ids on both sides of 1.17, and th
 the launch path asks the rule and only for automatic picks, new instances are pinned, and the Global
 Renderer picker stays removed from Settings. It runs in the Aerix Nightly test step next to
 `instance_renderer_smoke.py`.
+
+A launch that fails before the game window opens (the game's own "No supported graphics backend was
+found" dialog) gets one automatic retry on another bundled renderer; see
+[graphics-backend.md](graphics-backend.md).

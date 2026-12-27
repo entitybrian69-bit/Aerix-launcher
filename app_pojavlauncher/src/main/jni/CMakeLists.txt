@@ -28,9 +28,17 @@ get_target_property(AERIX_GLFW_SOURCE_DIR glfw SOURCE_DIR)
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/context.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS "glfwSwapBuffers=aerixOriginalSwapBuffers")
+# _glfwInitEGL is interposed so LTW's eglGetProcAddress wrapper can be installed, and
+# eglGetConfigAttrib so ltw_guard/egl_config_fix.c can repair the config walk: drivers that
+# report only the ES3 renderable bit (an ES3 config is ES2-capable by definition) or that fail
+# the query and leave GLFW's out-parameter uninitialized make every config look non-ES2, which
+# ends in "GLFW error 65542: EGL: Failed to find support for OpenGL ES 2 or later" and then in
+# Minecraft's "No supported graphics backend was found" dialog.
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/egl_context.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
-    COMPILE_DEFINITIONS "_glfwInitEGL=aerixOriginalInitEGL")
+    COMPILE_DEFINITIONS
+        "_glfwInitEGL=aerixOriginalInitEGL"
+        "eglGetConfigAttrib=aerix_eglGetConfigAttrib")
 set_property(SOURCE "${AERIX_GLFW_SOURCE_DIR}/android_window.c"
     DIRECTORY "${AERIX_GLFW_SOURCE_DIR}" APPEND PROPERTY
     COMPILE_DEFINITIONS
@@ -68,6 +76,7 @@ target_sources(glfw PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_frame_hook.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/fps/glfw_android_guard.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/glfw_ltw_guard.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/ltw_guard/egl_config_fix.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/input_guard/aerix_input_queue_guard.c")
 target_include_directories(glfw PRIVATE
     "${AERIX_GLFW_SOURCE_DIR}"

@@ -15,6 +15,7 @@ import net.kdt.pojavlaunch.JVersionList;
 import net.kdt.pojavlaunch.Logger;
 import net.kdt.pojavlaunch.Tools;
 import net.kdt.pojavlaunch.aerix.bridge.AerixSkinServer;
+import net.kdt.pojavlaunch.aerix.bridge.GraphicsBackendFallback;
 import net.kdt.pojavlaunch.aerix.bridge.PojavAccountBridge;
 import net.kdt.pojavlaunch.authenticator.accounts.Account;
 import net.kdt.pojavlaunch.game.renderer.def.Renderers;
@@ -298,7 +299,13 @@ public class GameRunner {
         // wrong, which is exactly what the compatibility switches below used to band-aid one symptom
         // at a time. Choosing from what is actually packaged means a stripped build is never told to
         // start on a renderer whose libraries it does not carry.
-        if(!versionInfo.disableRendererChecks
+        //
+        // The automatic graphics-backend retry has already picked a renderer that can open a window
+        // on this device. The rules below would put the failed one back (it is the version default,
+        // and Sodium asks for it), which would re-run the failure that just happened, so the retry
+        // session keeps what the launcher chose and the marker dies with it.
+        boolean fallbackRetry = GraphicsBackendFallback.consumeActiveAtLaunch();
+        if(!fallbackRetry && !versionInfo.disableRendererChecks
                 && !Tools.isValidString(instance.renderer)
                 && RendererDefaults.appliesToAutoSelection(renderer)) {
             String versionDefault = RendererDefaults.launchTagForVersion(versionInfo, versionId);
@@ -319,7 +326,7 @@ public class GameRunner {
 
         // Never silently replace an explicit per-instance choice. Follow Global retains the
         // existing compatibility switches; unsupported explicit choices may fail at runtime.
-        if(!versionInfo.disableRendererChecks && !Tools.isValidString(instance.renderer)) {
+        if(!fallbackRetry && !versionInfo.disableRendererChecks && !Tools.isValidString(instance.renderer)) {
             // Switch renderer to GL4ES when running a compat context version on LTW
             if(isCompatContext(versionInfo) && !hasAngelica(gamedir) && renderer instanceof GLESRenderSpec.LTWRenderSpec) {
                 switchRendererIfSupported(true, GameRenderer.getKnownRenderer(Renderers.GL4ES_RENDERER), gameRenderer, activity, 0);
@@ -537,6 +544,24 @@ public class GameRunner {
         // Tools.RELAUNCH_GRACE_MS. Every other exit path out of this process already waited
         // (PojavLaunchBridge, GameActivity.switchAccount); this one, which is the path every normal
         // game exit takes, did not.
+        //
+        // A launch that died because the graphics backend could not open a window comes back
+        // instead: the launcher consumes the pending flag, moves to a renderer that opens a window
+        // here and starts the game again. Only an automatic renderer that has a replacement arms
+        // it, and only once per session chain, so a device that genuinely cannot start the version
+        // on any renderer ends normally with the game's own dialog.
+        RenderSpec failedRenderer = activeRenderer;
+        if (!GraphicsBackendFallback.isRetrySession()
+                && failedRenderer != null
+                && RendererDefaults.appliesToAutoSelection(failedRenderer)
+                && GraphicsBackendFallback.fallbackRendererTag(failedRenderer.tag()) != null
+                && GraphicsBackendFallback.latestLogFailedToOpenWindow()) {
+            Logger.appendToLog("Aerix: graphics backend failed to open a window under "
+                    + failedRenderer.name() + "; asking the launcher to retry on the compatibility renderer");
+            GraphicsBackendFallback.writePending(failedRenderer.tag());
+            Tools.restartLauncherActivityAndLaunchThenExit(activity, null);
+            return;
+        }
         Tools.restartLauncherActivityThenExit(activity);
     }
 

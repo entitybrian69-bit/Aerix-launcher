@@ -25,7 +25,38 @@ import git.artdeell.mojoexec.MojoExec;
  * Base GLES RenderSpec. Represents a desktop OpenGL wrapper running on-top of {@link GLESProvider}
  */
 public abstract class GLESRenderSpec implements RenderSpec {
+    /**
+     * Answer for {@link #glesVersion()} from a renderer that must see the game's own context
+     * request instead of being handed an OpenGL ES one.
+     *
+     * Two different kinds of renderer live under this class, and they need opposite things from
+     * the window layer:
+     *
+     * <ul>
+     *   <li><b>A GL translation layer</b> (GL4ES, NG-GL4ES, SFPEW, Proton, Emesis) is loaded
+     *       <i>above</i> a context the host creates, so it needs a real OpenGL ES context of a
+     *       known major version. Those return that version and MojoExec asks the window system for
+     *       an ES context of it ({@code force_gles_context}).</li>
+     *   <li><b>An EGL provider</b> (OpenLTW) <i>is</i> the EGL implementation: it parses the
+     *       attribute list itself, creates the real ES context underneath, and exposes desktop
+     *       OpenGL on top. It only accepts desktop-style requests - OpenGL 3.2+ with the core
+     *       profile bit - and refuses an ES request outright.</li>
+     * </ul>
+     *
+     * Handing an EGL provider an ES request is not a soft failure: OpenLTW answers
+     * {@code EGL_NO_CONTEXT} <i>without setting an EGL error</i>, which surfaces as the dialog in
+     * this launcher's reports - "Failed to create OpenGL context: Could not create EGL context
+     * (call to eglCreateContext failed, reporting an error of EGL_SUCCESS)" - and then as
+     * "No supported graphics backend was found" once the Vulkan fallback also declines the device.
+     */
+    protected static final int NO_OVERRIDE = -1;
+
     private boolean nsBypass = false;
+
+    /**
+     * The OpenGL ES major version the host should create a context with, or {@link #NO_OVERRIDE}
+     * when the game's own (desktop) request must reach the renderer untouched.
+     */
     protected abstract int glesVersion();
     public void setupEnvironment(Context context, Map<String, String> envMap) {
         GLESProvider provider = GLESProvider.getGlesProvider(context, LauncherPreferences.PREF_USE_ANGLE, LauncherPreferences.PREF_USE_SYSTEM_ANGLE);
@@ -41,7 +72,13 @@ public abstract class GLESRenderSpec implements RenderSpec {
         envMap.put("LIBGL_NOERROR", "1");
     }
     public boolean setupRenderer() {
-        return MojoExec.prepareEgl(library(), nsBypass, true, glesVersion());
+        int version = glesVersion();
+        if (version == NO_OVERRIDE) {
+            // Ask for nothing of our own: the renderer is the EGL implementation and reads the
+            // game's request (desktop GL 3.2+ core) itself.
+            return MojoExec.prepareEgl(library(), nsBypass, false, 0);
+        }
+        return MojoExec.prepareEgl(library(), nsBypass, true, version);
     }
 
     public static class LTWRenderSpec extends GLESRenderSpec {
@@ -77,8 +114,23 @@ public abstract class GLESRenderSpec implements RenderSpec {
         public String library() {
             return "libltw.so";
         }
+        /**
+         * OpenLTW is the EGL implementation, not a wrapper above an ES context.
+         *
+         * It reads the attribute list the game passes to {@code eglCreateContext} itself and only
+         * accepts an OpenGL 3.0+ forward-compatible or 3.2+ core request; it then creates the real
+         * OpenGL ES 3.x context underneath and serves desktop OpenGL on top of it. Forcing an ES
+         * context here makes it reject the request and return {@code EGL_NO_CONTEXT} while leaving
+         * {@code eglGetError()} at {@code EGL_SUCCESS}, and that is the dialog in the reports:
+         * "Could not create EGL context (call to eglCreateContext failed, reporting an error of
+         * EGL_SUCCESS)", followed by "No supported graphics backend was found" once the Vulkan
+         * fallback also declines the device.
+         *
+         * So the game's own desktop request is passed through untouched - the same thing Pojav's
+         * own OpenLTW renderer does, and the only shape this EGL can create a context from.
+         */
         protected int glesVersion() {
-            return 3;
+            return NO_OVERRIDE;
         }
     }
 
