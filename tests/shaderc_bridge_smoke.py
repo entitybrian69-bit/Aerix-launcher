@@ -89,7 +89,7 @@ for symbol in BRIDGE_SYMBOLS:
 
 check("extern void spvContextCreate(void);" in source,
       "the bridge must reference a real libshaderc.so symbol, or the linker drops the DT_NEEDED")
-check("LINKER:--no-as-needed" in read(ROOT / "app_pojavlauncher/src/main/jni/CMakeLists.txt"),
+check("LINKER:--no-as-needed" in read(ROOT / "app_pojavlauncher/src/main/jni/shaderc_bridge/CMakeLists.txt"),
       "the CMake must keep the dependency, not let --as-needed drop it")
 
 gcc = shutil.which("gcc") or shutil.which("cc")
@@ -180,15 +180,25 @@ check(re.search(r"shadercBridge\.isFile\(\)\s*\)\s*\{", runner) is not None,
 check("org.lwjgl.shaderc.libname" not in runner,
       "shaderc_* must keep loading the real libshaderc.so, not the bridge")
 
-cmake = read(ROOT / "app_pojavlauncher/src/main/jni/CMakeLists.txt")
-for needle in ("add_library(aerix_shaderc_bridge SHARED shaderc_bridge/aerix_shaderc_bridge.c)",
+root_cmake = read(ROOT / "app_pojavlauncher/src/main/jni/CMakeLists.txt")
+check("add_subdirectory(shaderc_bridge)" in root_cmake,
+      "the root CMakeLists must pull in the shaderc bridge")
+
+cmake = read(ROOT / "app_pojavlauncher/src/main/jni/shaderc_bridge/CMakeLists.txt")
+for needle in ("add_library(aerix_shaderc_bridge SHARED aerix_shaderc_bridge.c)",
                "add_dependencies(aerix_shaderc_bridge aerix_shaderc_link_stub)",
-               '-Wl,-soname,libshaderc.so',
-               '"${AERIX_SHADERC_STUB}"'):
-    check(needle in cmake, f"the CMake must contain {needle}")
+               "-Wl,-soname,libshaderc.so",
+               '"${AERIX_SHADERC_STUB}"',
+               "project(aerix_shaderc_bridge_lib LANGUAGES C)"):
+    check(needle in cmake, f"the shaderc bridge CMake must contain {needle}")
 check("add_library(aerix_shaderc_link_stub" not in cmake,
       "the stub must stay a custom command: CMake targets are packaged into the APK, and a "
       "packaged libshaderc.so would collide with the one from the AAR")
+check("project(" in cmake,
+      "the bridge must live in its own CMake project - the root CMakeLists never enables a "
+      "language, so ${CMAKE_C_COMPILER} is empty there and the stub command runs as '-shared ...'")
+check(Path(ROOT / "app_pojavlauncher/src/main/jni/shaderc_bridge/shaderc_link_stub.c").is_file(),
+      "the link-only stub source must exist")
 
 workflow = read(ROOT / ".github/workflows/aerix-debug.yml")
 check("libaerix_shaderc_bridge.so" in workflow,

@@ -52,7 +52,7 @@ SPIRV-Tools bindings at it:
 `libshaderc.so` directly and is untouched. The property is only set when the bridge is actually
 packaged, so a build without it behaves exactly as before instead of breaking shaderc outright.
 
-Two build details, both in `jni/CMakeLists.txt`:
+Three build details, all in `jni/shaderc_bridge/CMakeLists.txt`:
 
 * the link needs a `DT_NEEDED` named exactly `libshaderc.so`. The AAR's file is *named*
   `libshaderc.so` but its `SONAME` is `libshaderc_shared.so`, which is not a name on disk, so it
@@ -62,6 +62,9 @@ Two build details, both in `jni/CMakeLists.txt`:
   would collide with the AAR's.
 * `-Wl,--no-as-needed` plus one real `libshaderc.so` symbol reference keeps the dependency from
   being dropped by the linker.
+* the bridge is its own CMake project (`project(... LANGUAGES C)`): the launcher's top-level
+  `CMakeLists.txt` never enables a language, so `${CMAKE_C_COMPILER}` is empty there and the stub
+  command ran as `-shared -fPIC ...` (`/bin/sh: 1: -shared: not found`) in the first attempt.
 
 The version strings report the shim rather than the vendored SPIRV-Tools version: nothing in the game
 reads them, they only have to exist. The reducer and fuzzer stubs return `NULL` and change nothing,

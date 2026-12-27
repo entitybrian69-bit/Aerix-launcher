@@ -94,33 +94,9 @@ target_link_libraries(glfw PRIVATE aerix_frame_counter aerix_ltw_guard)
 # ("A required function is missing: spvSoftwareVersionString"), which kills Minecraft 26.4 during
 # "Initializing game" the moment RenderPearl validates its first pipeline.
 #
-# shaderc_bridge/aerix_shaderc_bridge.c defines the 15 that are missing and is linked against
-# libshaderc.so, so a dlsym() on the bridge's handle falls through to the real library for the
-# other 40. The stub below only exists to give that link a DT_NEEDED named exactly "libshaderc.so"
-# (the name the loader resolves in the app's native library directory); the real file's own SONAME
-# is "libshaderc_shared.so", which is not a name on disk, so it cannot be linked against directly.
-# It is a custom command rather than a target on purpose: everything CMake builds here is packaged
-# into the APK, and a packaged libshaderc.so would collide with the one from the AAR.
-set(AERIX_SHADERC_STUB_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaderc_link_stub")
-set(AERIX_SHADERC_STUB "${AERIX_SHADERC_STUB_DIR}/libshaderc.so")
-file(MAKE_DIRECTORY "${AERIX_SHADERC_STUB_DIR}")
-file(WRITE "${AERIX_SHADERC_STUB_DIR}/shaderc_link_stub.c"
-    "/* Link-only stand-in for libs/shaderc.aar's libshaderc.so. */\n"
-    "void spvContextCreate(void) {}\n")
-add_custom_command(
-    OUTPUT "${AERIX_SHADERC_STUB}"
-    COMMAND ${CMAKE_C_COMPILER} -shared -fPIC -Wl,-soname,libshaderc.so
-            -o "${AERIX_SHADERC_STUB}" "${AERIX_SHADERC_STUB_DIR}/shaderc_link_stub.c"
-    DEPENDS "${AERIX_SHADERC_STUB_DIR}/shaderc_link_stub.c"
-    COMMENT "Building the link-only libshaderc.so stub for aerix_shaderc_bridge"
-    VERBATIM)
-add_custom_target(aerix_shaderc_link_stub DEPENDS "${AERIX_SHADERC_STUB}")
-add_library(aerix_shaderc_bridge SHARED shaderc_bridge/aerix_shaderc_bridge.c)
-set_target_properties(aerix_shaderc_bridge PROPERTIES C_STANDARD 11 C_STANDARD_REQUIRED ON)
-add_dependencies(aerix_shaderc_bridge aerix_shaderc_link_stub)
-# Never let --as-needed drop the dependency: the whole point of this library is that handle.
-target_link_options(aerix_shaderc_bridge PRIVATE "LINKER:--no-as-needed")
-target_link_libraries(aerix_shaderc_bridge PRIVATE "${AERIX_SHADERC_STUB}")
+# shaderc_bridge/ builds the library that fills in the 15 and inherits the other 40 from
+# libshaderc.so through its DT_NEEDED; the subdirectory is also where the compiler is known.
+add_subdirectory(shaderc_bridge)
 
 
 target_compile_options(glfw PRIVATE -Wno-nullability-completeness)
