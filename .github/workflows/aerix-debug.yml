@@ -344,15 +344,17 @@ jobs:
           test -f "$APK_PATH"
           python3 tests/launcher_apk_verify.py "$APK_PATH"
           # 26.4 resolves every SPIRV-Tools entry point LWJGL asks for at class initialisation, and
-          # libs/shaderc.aar's libshaderc.so is missing 15 of them: the bridge has to be inside the
-          # APK for every ABI the APK carries, or the game dies in "Initializing game".
-          for ABI in arm64-v8a armeabi-v7a x86 x86_64; do
+          # libs/shaderc.aar's libshaderc.so is missing 15 of them: wherever the APK carries that
+          # library, the bridge that completes it has to be in the same ABI folder, or the game dies
+          # in "Initializing game". (The debug/nightly APK is ARM-only on purpose - see
+          # build.gradle - so the list comes from the APK itself, not from a hard-coded four.)
+          ABIS="$(unzip -l "$APK_PATH" | sed -n 's#.*lib/\([^/]*\)/libshaderc\.so$#\1#p' | sort -u)"
+          [ -n "$ABIS" ] || { echo "::error title=shaderc missing::the APK carries no libshaderc.so at all"; exit 1; }
+          for ABI in $ABIS; do
             unzip -l "$APK_PATH" | grep -q "lib/$ABI/libaerix_shaderc_bridge.so" \
               || { echo "::error title=shaderc bridge missing::lib/$ABI/libaerix_shaderc_bridge.so is not packaged"; exit 1; }
-            unzip -l "$APK_PATH" | grep -q "lib/$ABI/libshaderc.so" \
-              || { echo "::error title=shaderc missing::lib/$ABI/libshaderc.so (libs/shaderc.aar) is not packaged"; exit 1; }
           done
-          echo "shaderc bridge packaged for all four ABIs"
+          echo "shaderc bridge packaged for: $(echo $ABIS)"
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           BT_DIR="$(ls -d "$SDK_ROOT"/build-tools/* | sort -V | tail -n 1)"
           echo "Using build-tools: $BT_DIR"
